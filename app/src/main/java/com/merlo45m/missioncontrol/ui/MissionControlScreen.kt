@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
@@ -39,6 +40,8 @@ import com.merlo45m.missioncontrol.installer.DirectApkInstaller
 import com.merlo45m.missioncontrol.worker.SyncPruneWorker
 import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 @Composable
 fun MissionControlScreen(
@@ -52,9 +55,9 @@ fun MissionControlScreen(
     // Tab state
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        TabItem(R.string.tab_dashboard, Dashboard),
-        TabItem(R.string.tab_terminal, Terminal),
-        TabItem(R.string.tab_settings, Settings),
+        TabItem(R.string.tab_dashboard, Icons.Filled.Dashboard),
+        TabItem(R.string.tab_terminal, Icons.Filled.Terminal),
+        TabItem(R.string.tab_settings, Icons.Filled.Settings),
     )
 
     Scaffold(
@@ -451,7 +454,7 @@ fun LiveTerminalTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { autoScroll = !autoScroll }) {
                     Icon(
-                        imageVector = if (autoScroll) KeyboardArrowDown else Pause,
+                        imageVector = if (autoScroll) Icons.Filled.KeyboardArrowDown else Icons.Filled.Pause,
                         contentDescription = stringResource(R.string.auto_scroll)
                     )
                 }
@@ -680,23 +683,23 @@ private data class TabItem(
 )
 
 class MissionControlViewModel : androidx.lifecycle.ViewModel() {
-    private val _workspaces = mutableStateOf<List<Workspace>>(emptyList())
-    val workspaces = _workspaces
+    private val _workspaces = MutableStateFlow<List<Workspace>>(emptyList())
+    val workspaces = _workspaces.asStateFlow()
 
-    private val _workflowRuns = mutableStateOf<List<WorkflowRun>>(emptyList())
-    val workflowRuns = _workflowRuns
+    private val _workflowRuns = MutableStateFlow<List<WorkflowRun>>(emptyList())
+    val workflowRuns = _workflowRuns.asStateFlow()
 
-    private val _terminalLines = mutableStateOf<List<String>>(emptyList())
-    val terminalLines = _terminalLines
+    private val _terminalLines = MutableStateFlow<List<String>>(emptyList())
+    val terminalLines = _terminalLines.asStateFlow()
 
-    private val _isTerminalConnected = mutableStateOf(false)
-    val isTerminalConnected = _isTerminalConnected
+    private val _isTerminalConnected = MutableStateFlow(false)
+    val isTerminalConnected = _isTerminalConnected.asStateFlow()
 
-    private val _isLoading = mutableStateOf(false)
-    val isLoading = _isLoading
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading = _isLoading.asStateFlow()
 
-    private val _error = mutableStateOf<String?>(null)
-    val error = _error
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
 
     private var coderClient: CoderClient? = null
     private var githubClient: GitHubClient? = null
