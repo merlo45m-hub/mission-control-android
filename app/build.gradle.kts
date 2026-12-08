@@ -104,6 +104,7 @@ dependencies {
 
     // DataStore (Preferences + Encryption via Tink)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.datastore:datastore-preferences-rxjava3:1.1.1")
     implementation("com.google.crypto.tink:tink-android:1.10.0")
 
     // Coroutines & Flow
