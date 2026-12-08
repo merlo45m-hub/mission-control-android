@@ -1,0 +1,794 @@
+package com.merlo45m.missioncontrol.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.fontWeight
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.merlo45m.missioncontrol.MainActivity
+import com.merlo45m.missioncontrol.R
+import com.merlo45m.missioncontrol.model.AppSettings
+import com.merlo45m.missioncontrol.model.Workspace
+import com.merlo45m.missioncontrol.model.GitHubModels.WorkflowRun
+import com.merlo45m.missioncontrol.network.CoderClient
+import com.merlo45m.missioncontrol.network.GitHubClient
+import com.merlo45m.missioncontrol.installer.DirectApkInstaller
+import com.merlo45m.missioncontrol.worker.SyncPruneWorker
+import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
+import kotlinx.coroutines.*
+
+@Composable
+fun MissionControlScreen(
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+    onNavigateToSettings: () -> Unit,
+) {
+    val viewModel: MissionControlViewModel = viewModel()
+    val context = LocalContext.current
+
+    // Tab state
+    var selectedTab by remember { mutableStateOf(0) }
+    val tabs = listOf(
+        TabItem(R.string.tab_dashboard, Icons.Default.Dashboard),
+        TabItem(R.string.tab_terminal, Icons.Default.Terminal),
+        TabItem(R.string.tab_settings, Icons.Default.Settings),
+    )
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(tabs[selectedTab].titleRes)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(stringResource(tab.titleRes)) },
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        colors = NavigationBarDefaults.navigationBarItemColors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        )
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        when (selectedTab) {
+            0 -> DashboardTab(
+                modifier = Modifier.padding(padding),
+                viewModel = viewModel,
+                settings = settings,
+                onSyncDestroyClick = { workspace ->
+                    viewModel.syncAndDestroy(workspace)
+                },
+                onStreamInstallClick = { run ->
+                    viewModel.streamInstallApk(run)
+                }
+            )
+            1 -> LiveTerminalTab(
+                modifier = Modifier.padding(padding),
+                viewModel = viewModel,
+                settings = settings,
+            )
+            2 -> SettingsTab(
+                modifier = Modifier.padding(padding),
+                settings = settings,
+                onSettingsChange = onSettingsChange,
+            )
+        }
+    }
+}
+
+@Composable
+fun DashboardTab(
+    modifier: Modifier,
+    viewModel: MissionControlViewModel,
+    settings: AppSettings,
+    onSyncDestroyClick: (Workspace) -> Unit,
+    onStreamInstallClick: (WorkflowRun) -> Unit,
+) {
+    val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
+    val workflowRuns by viewModel.workflowRuns.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+
+    Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Workspaces Section
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "Active Coder Workspaces",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (isLoading) CircularProgressIndicator(size = 20.dp)
+                }
+
+                if (workspaces.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_workspaces),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(workspaces) { workspace ->
+                            WorkspaceCard(
+                                workspace = workspace,
+                                onSyncDestroyClick = { onSyncDestroyClick(workspace) },
+                                settings = settings
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // GitHub Actions Section
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Recent GitHub Actions Runs",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (workflowRuns.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_runs),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(workflowRuns) { run ->
+                            WorkflowRunCard(
+                                run = run,
+                                onStreamInstallClick = { onStreamInstallClick(run) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        error?.let { msg ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkspaceCard(
+    workspace: Workspace,
+    onSyncDestroyClick: () -> Unit,
+    settings: AppSettings,
+) {
+    val diskUsed = workspace.diskUsedMb()
+    val diskCap = settings.workspaceDiskCapMb.toLong()
+    val progress = (diskUsed.toFloat() / diskCap).coerceIn(0f, 1f)
+    val gitSha = workspace.gitHeadSha()
+    val dirtyCount = workspace.dirtyFilesCount()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    workspace.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    if (workspace.status == "running") stringResource(R.string.workspace_active) else stringResource(R.string.workspace_idle),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (workspace.status == "running") Color.Green else Color.Gray
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Disk progress
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        stringResource(R.string.disk_used, diskUsed, diskCap),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        "${(progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (progress > 0.9f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // SHA & Dirty count
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    stringResource(R.string.git_sha, gitSha.take(8)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontFamily = FontFamily.Monospace
+                )
+                if (dirtyCount > 0) {
+                    Text(
+                        stringResource(R.string.dirty_files, dirtyCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onSyncDestroyClick,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            ) {
+                Text(stringResource(R.string.sync_destroy))
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkflowRunCard(
+    run: WorkflowRun,
+    onStreamInstallClick: () -> Unit,
+) {
+    val statusColor = when (run.conclusion) {
+        "success" -> Color.Green
+        "failure" -> Color.Red
+        "cancelled" -> Color.Gray
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+
+    val statusText = run.conclusion?.let {
+        when (it) {
+            "success" -> stringResource(R.string.run_status_success)
+            "failure" -> stringResource(R.string.run_status_failure)
+            "cancelled" -> stringResource(R.string.run_status_cancelled)
+            else -> stringResource(R.string.run_status_in_progress)
+        }
+    } ?: when (run.status) {
+        "queued" -> stringResource(R.string.run_status_queued)
+        "in_progress" -> stringResource(R.string.run_status_in_progress)
+        else -> run.status
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        run.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "Branch: ${run.head_branch} • ${run.head_sha.take(8)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = statusColor
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onStreamInstallClick,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = run.conclusion == "success",
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                )
+            ) {
+                Text(stringResource(R.string.stream_install))
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveTerminalTab(
+    modifier: Modifier,
+    viewModel: MissionControlViewModel,
+    settings: AppSettings,
+) {
+    val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
+    val terminalLines by viewModel.terminalLines.collectAsStateWithLifecycle()
+    val isConnected by viewModel.isTerminalConnected.collectAsStateWithLifecycle()
+    val autoScroll by remember { mutableStateOf(true) }
+    val scrollState = rememberScrollState()
+    var selectedWorkspace by remember { mutableStateOf(workspaces.firstOrNull()) }
+
+    Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Workspace selector
+        if (workspaces.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Workspace:", style = MaterialTheme.typography.labelMedium)
+                DropdownMenu(
+                    expanded = true,
+                    onDismissRequest = {},
+                    modifier = Modifier.weight(1f)
+                ) {
+                    workspaces.forEach { ws ->
+                        DropdownMenuItem(
+                            text = { Text(ws.name) },
+                            onClick = {
+                                selectedWorkspace = ws
+                                viewModel.connectTerminal(ws)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { viewModel.toggleTerminal() },
+                enabled = selectedWorkspace != null,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isConnected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            ) {
+                Text(if (isConnected) stringResource(R.string.disconnect) else stringResource(R.string.connect))
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = { autoScroll = !autoScroll }) {
+                    Icon(
+                        imageVector = if (autoScroll) Icons.Default.KeyboardArrowDown else Icons.Default.Pause,
+                        contentDescription = stringResource(R.string.auto_scroll)
+                    )
+                }
+                Text(if (autoScroll) stringResource(R.string.auto_scroll) else "Paused")
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(onClick = { viewModel.clearTerminal() }) {
+                Text(stringResource(R.string.clear))
+            }
+        }
+
+        // Terminal output
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .height(0.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF0D0D0D)
+            )
+        ) {
+            androidx.compose.foundation.Text(
+                text = buildAnnotatedString {
+                    terminalLines.forEach { line ->
+                        append(line + "\n")
+                    }
+                },
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    color = Color(0xFFE0E0E0),
+                    lineHeight = 18.sp
+                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp)
+                    .verticalScroll(scrollState),
+                textAlign = TextAlign.Start
+            )
+        }
+
+        // Auto-scroll logic
+        LaunchedEffect(autoScroll, terminalLines.size) {
+            if (autoScroll && terminalLines.isNotEmpty()) {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsTab(
+    modifier: Modifier,
+    settings: AppSettings,
+    onSettingsChange: (AppSettings) -> Unit,
+) {
+    var coderUrl by remember { mutableStateOf(settings.coderUrl) }
+    var coderToken by remember { mutableStateOf(settings.coderSessionToken) }
+    var githubOwner by remember { mutableStateOf(settings.githubOwner) }
+    var githubRepo by remember { mutableStateOf(settings.githubRepo) }
+    var githubPat by remember { mutableStateOf(settings.githubPat) }
+    var githubBranch by remember { mutableStateOf(settings.githubBranch) }
+    var localCacheCap by remember { mutableStateOf(settings.localCacheCapMb) }
+    var workspaceDiskCap by remember { mutableStateOf(settings.workspaceDiskCapMb) }
+    var destroyInsteadOfStop by remember { mutableStateOf(settings.destroyInsteadOfStop) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Coder Section
+        Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Coder Configuration", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = coderUrl,
+                    onValueChange = { coderUrl = it },
+                    label = { Text(stringResource(R.string.coder_url_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Url)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = coderToken,
+                    onValueChange = { coderToken = it },
+                    label = { Text(stringResource(R.string.coder_token_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = androidx.compose.foundation.text.PasswordVisualTransformation()
+                )
+            }
+        }
+
+        // GitHub Section
+        Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("GitHub Configuration", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = githubOwner,
+                    onValueChange = { githubOwner = it },
+                    label = { Text("Owner") },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = githubRepo,
+                    onValueChange = { githubRepo = it },
+                    label = { Text("Repo") },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = githubBranch,
+                    onValueChange = { githubBranch = it },
+                    label = { Text(stringResource(R.string.branch_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedTextField(
+                    value = githubPat,
+                    onValueChange = { githubPat = it },
+                    label = { Text(stringResource(R.string.github_pat_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = androidx.compose.foundation.text.PasswordVisualTransformation()
+                )
+            }
+        }
+
+        // Thresholds Section
+        Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Threshold Rules", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Local Cache Cap Slider
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.local_cache_cap))
+                    Text("${localCacheCap} MB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Slider(
+                        value = localCacheCap.toFloat(),
+                        onValueChange = { localCacheCap = it.roundToInt() },
+                        valueRange = AppSettings.MIN_LOCAL_CACHE_CAP_MB.toFloat()..AppSettings.MAX_LOCAL_CACHE_CAP_MB.toFloat(),
+                        steps = (AppSettings.MAX_LOCAL_CACHE_CAP_MB - AppSettings.MIN_LOCAL_CACHE_CAP_MB) / 10,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Workspace Disk Cap Slider
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.workspace_disk_cap))
+                    Text("${workspaceDiskCap / 1024} GB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Slider(
+                        value = (workspaceDiskCap / 1024).toFloat(),
+                        onValueChange = { workspaceDiskCap = (it * 1024).roundToInt() },
+                        valueRange = (AppSettings.MIN_WORKSPACE_DISK_CAP_MB / 1024).toFloat()..(AppSettings.MAX_WORKSPACE_DISK_CAP_MB / 1024).toFloat(),
+                        steps = (AppSettings.MAX_WORKSPACE_DISK_CAP_MB / 1024 - AppSettings.MIN_WORKSPACE_DISK_CAP_MB / 1024),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Destroy vs Stop toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(R.string.destroy_vs_stop))
+                    Switch(
+                        checked = destroyInsteadOfStop,
+                        onCheckedChange = { destroyInsteadOfStop = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
+                }
+            }
+        }
+
+        // Save Button
+        Button(
+            onClick = {
+                onSettingsChange(AppSettings(
+                    coderUrl = coderUrl,
+                    coderSessionToken = coderToken,
+                    githubOwner = githubOwner,
+                    githubRepo = githubRepo,
+                    githubPat = githubPat,
+                    githubBranch = githubBranch,
+                    localCacheCapMb = localCacheCap,
+                    workspaceDiskCapMb = workspaceDiskCap,
+                    destroyInsteadOfStop = destroyInsteadOfStop,
+                ))
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(stringResource(R.string.save))
+        }
+    }
+}
+
+private data class TabItem(
+    val titleRes: Int,
+    val icon: androidx.compose.material.icons.Icons.Default
+)
+
+class MissionControlViewModel : androidx.lifecycle.ViewModel() {
+    private val _workspaces = mutableStateOf<List<Workspace>>(emptyList())
+    val workspaces = _workspaces
+
+    private val _workflowRuns = mutableStateOf<List<WorkflowRun>>(emptyList())
+    val workflowRuns = _workflowRuns
+
+    private val _terminalLines = mutableStateOf<List<String>>(emptyList())
+    val terminalLines = _terminalLines
+
+    private val _isTerminalConnected = mutableStateOf(false)
+    val isTerminalConnected = _isTerminalConnected
+
+    private val _isLoading = mutableStateOf(false)
+    val isLoading = _isLoading
+
+    private val _error = mutableStateOf<String?>(null)
+    val error = _error
+
+    private var coderClient: CoderClient? = null
+    private var githubClient: GitHubClient? = null
+    private var apkInstaller: DirectApkInstaller? = null
+    private var terminalJob: Job? = null
+
+    fun initialize(context: Context, settings: AppSettings) {
+        coderClient = CoderClient(settings)
+        githubClient = GitHubClient(settings)
+        apkInstaller = DirectApkInstaller(context)
+    }
+
+    fun loadDashboard(settings: AppSettings) {
+        _isLoading.value = true
+        _error.value = null
+
+        viewModelScope.launch {
+            try {
+                coderClient?.getWorkspaces()?.let { result ->
+                    if (result.isSuccess) _workspaces.value = result.getOrNull() ?: emptyList()
+                }
+                githubClient?.getWorkflowRuns()?.let { result ->
+                    if (result.isSuccess) _workflowRuns.value = result.getOrNull() ?: emptyList()
+                }
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun connectTerminal(workspace: Workspace) {
+        val agentId = workspace.primaryAgentId() ?: return
+        terminalJob?.cancel()
+        _terminalLines.value = emptyList()
+        _isTerminalConnected.value = true
+
+        terminalJob = viewModelScope.launch {
+            coderClient?.streamAgentTerminal(agentId)?.collect { lines ->
+                _terminalLines.value = lines
+            }
+        }
+    }
+
+    fun toggleTerminal() {
+        if (_isTerminalConnected.value) {
+            terminalJob?.cancel()
+            _isTerminalConnected.value = false
+        } else {
+            _workspaces.value.firstOrNull()?.let { connectTerminal(it) }
+        }
+    }
+
+    fun clearTerminal() {
+        _terminalLines.value = emptyList()
+    }
+
+    fun syncAndDestroy(workspace: Workspace) {
+        viewModelScope.launch {
+            coderClient?.destroyWorkspace(workspace.id)
+            loadDashboard(AppSettings()) // Will use current settings
+        }
+    }
+
+    fun streamInstallApk(run: WorkflowRun) {
+        _error.value = null
+        viewModelScope.launch {
+            githubClient?.getLatestApkArtifactUrl(run.id)?.let { result ->
+                if (result.isSuccess) {
+                    val url = result.getOrNull() ?: return@launch
+                    githubClient?.downloadApkStream(url)?.let { streamResult ->
+                        if (streamResult.isSuccess) {
+                            val channel = streamResult.getOrNull() ?: return@launch
+                            val activity = (LocalContext.current as? Activity) ?: return@launch
+                            apkInstaller?.installApkFromStream(channel, activity)?.let { installResult ->
+                                when (installResult) {
+                                    is DirectApkInstaller.InstallResult.Success -> {
+                                        _error.value = "APK installed successfully!"
+                                    }
+                                    is DirectApkInstaller.InstallResult.Failure -> {
+                                        _error.value = "Install failed: ${installResult.error}"
+                                    }
+                                    is DirectApkInstaller.InstallResult.PendingUserAction -> {
+                                        // User needs to allow unknown sources
+                                        _error.value = "Allow installation from this source in settings"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        terminalJob?.cancel()
+        coderClient?.close()
+        githubClient?.close()
+    }
+}

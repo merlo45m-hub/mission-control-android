@@ -1,0 +1,52 @@
+<resources>
+    <string name="app_name">Mission Control</string>
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_terminal">Live Terminal</string>
+    <string name="tab_settings">Settings</string>
+
+    <string name="coder_url_hint">Coder URL (e.g., https://coder.example.com)</string>
+    <string name="coder_token_hint">Coder Session Token</string>
+    <string name="github_owner_repo_hint">owner/repo</string>
+    <string name="github_pat_hint">GitHub PAT</string>
+    <string name="branch_hint">Branch (default: main)</string>
+
+    <string name="local_cache_cap">Local Cache Cap (MB)</string>
+    <string name="workspace_disk_cap">Workspace Disk Cap (GB)</string>
+    <string name="destroy_vs_stop">Destroy Workspace (vs Stop)</string>
+
+    <string name="save">Save</string>
+    <string name="sync_destroy">Sync & Destroy</string>
+    <string name="stream_install">Stream Install APK</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="clear">Clear</string>
+    <string name="auto_scroll">Auto-scroll</string>
+
+    <string name="no_workspaces">No active workspaces</string>
+    <string name="no_runs">No recent workflow runs</string>
+    <string name="disk_used">Disk: %1$d MB / %2$d MB</string>
+    <string name="git_sha">SHA: %1$s</string>
+    <string name="dirty_files">Uncommitted: %1$d</string>
+    <string name="workspace_idle">Idle</string>
+    <string name="workspace_active">Active</string>
+
+    <string name="run_status_queued">Queued</string>
+    <string name="run_status_in_progress">Running</string>
+    <string name="run_status_success">Success</string>
+    <string name="run_status_failure">Failed</string>
+    <string name="run_status_cancelled">Cancelled</string>
+
+    <string name="notification_channel_id">mission_control_channel</string>
+    <string name="notification_channel_name">Mission Control</string>
+    <string name="foreground_service_title">Mission Control Active</string>
+    <string name="foreground_service_text">Streaming workspace %1$s • GitHub: %2$s</string>
+
+    <string name="error_connection_failed">Connection failed: %1$s</string>
+    <string name="error_auth_failed">Authentication failed</string>
+    <string name="error_install_failed">APK install failed: %1$s</string>
+    <string name="error_sync_failed">Sync failed: %1$s</string>
+    <string name="error_vpn_disconnected">VPN disconnected - retrying…</string>
+    <string name="warning_uncommitted_changes">Uncommitted changes detected — workspace not destroyed</string>
+</resources>

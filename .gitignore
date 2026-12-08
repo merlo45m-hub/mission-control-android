@@ -1,0 +1,51 @@
+# Gradle
+.gradle/
+build/
+*/build/
+!/gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration
+local.properties
+*.keystore
+keystore/
+release.keystore
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Android
+*.apk
+*.ap_
+*.aab
+*.hprof
+
+# Kotlin
+*.kt.metadata
+
+# Logs
+*.log
+
+# Test reports
+*/test-results/
+*/reports/
+
+# Coverage
+*.ec
+coverage/
+
+# Release
+*.jks
+signing.properties
+
+# Mission Control specific
+keystore/
+!keystore/.gitkeep

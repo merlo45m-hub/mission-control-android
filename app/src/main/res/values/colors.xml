@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme (default) -->
+    <color name="mission_primary">#FF6B9D</color>
+    <color name="mission_primary_container">#FF99BB</color>
+    <color name="mission_secondary">#4ECDC4</color>
+    <color name="mission_secondary_container">#7EE5DD</color>
+    <color name="mission_tertiary">#FFD166</color>
+    <color name="mission_tertiary_container">#FFE8A3</color>
+    <color name="mission_error">#FF6B6B</color>
+    <color name="mission_error_container">#FF9E9E</color>
+    <color name="mission_background">#121212</color>
+    <color name="mission_surface">#1E1E1E</color>
+    <color name="mission_on_primary">#000000</color>
+    <color name="mission_on_secondary">#000000</color>
+    <color name="mission_on_tertiary">#000000</color>
+    <color name="mission_on_error">#000000</color>
+    <color name="mission_on_background">#FFFFFF</color>
+    <color name="mission_on_surface">#FFFFFF</color>
+    <color name="mission_outline">#6E6E6E</color>
+    <color name="mission_outline_variant">#4A4A4A</color>
+
+    <!-- Terminal colors -->
+    <color name="terminal_bg">#0D0D0D</color>
+    <color name="terminal_fg">#E0E0E0</color>
+    <color name="terminal_green">#00FF88</color>
+    <color name="terminal_red">#FF4444</color>
+    <color name="terminal_yellow">#FFCC00</color>
+    <color name="terminal_blue">#4488FF</color>
+    <color name="terminal_cyan">#00FFFF</color>
+    <color name="terminal_magenta">#FF44FF</color>
+
+    <!-- Status chips -->
+    <color name="status_queued">#FFD166</color>
+    <color name="status_running">#4ECDC4</color>
+    <color name="status_success">#00FF88</color>
+    <color name="status_failure">#FF6B6B</color>
+    <color name="status_cancelled">#9E9E9E</color>
+</resources>
