@@ -15,7 +15,7 @@
     <string name="destroy_vs_stop">Destroy Workspace (vs Stop)</string>
 
     <string name="save">Save</string>
-    <string name="sync_destroy">Sync & Destroy</string>
+    <string name="sync_destroy">Sync &amp; Destroy</string>
     <string name="stream_install">Stream Install APK</string>
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
