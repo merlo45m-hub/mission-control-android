@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.MissionControl" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MissionControl" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/mission_primary</item>
         <item name="colorPrimaryVariant">@color/mission_primary_variant</item>
         <item name="colorSecondary">@color/mission_secondary</item>
