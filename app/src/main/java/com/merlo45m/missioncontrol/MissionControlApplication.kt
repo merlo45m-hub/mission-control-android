@@ -25,7 +25,7 @@ class MissionControlApplication : Application() {
 
         val masterKey = AndroidKeysetManager.Builder()
             .withKeyTemplate(AeadKeyTemplates.AES256_GCM)
-            .withSharedPref(this, "mission_control_keyset", masterKeyAlias)
+            .withSharedPreferences(this, "mission_control_keyset", masterKeyAlias)
             .build()
 
         val serializer = EncryptedPreferences(

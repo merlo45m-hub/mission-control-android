@@ -7,10 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.core.copyTo
+import io.ktor.utils.io.core.readBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -30,7 +32,6 @@ class DirectApkInstaller(private val context: Context) {
         val packageInstaller = context.packageManager.packageInstaller
         val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             .setAppPackageName("com.merlo45m.missioncontrol")
-            .setSize(0) // unknown size, will be determined by stream
 
         var sessionId: Int
         try {
@@ -40,12 +41,15 @@ class DirectApkInstaller(private val context: Context) {
         }
 
         val session = packageInstaller.openSession(sessionId)
-        var outputStream: java.io.OutputStream? = null
+        var outputStream: OutputStream? = null
         var zipInputStream: ZipInputStream? = null
 
         try {
             outputStream = session.openWrite("base.apk", 0, -1)
-            zipInputStream = ZipInputStream(apkStream.toInputStream())
+
+            // Read all bytes from channel and convert to InputStream
+            val bytes = apkStream.readBytes()
+            zipInputStream = ZipInputStream(ByteArrayInputStream(bytes))
 
             var entry: ZipEntry? = zipInputStream.nextEntry
             while (entry != null) {

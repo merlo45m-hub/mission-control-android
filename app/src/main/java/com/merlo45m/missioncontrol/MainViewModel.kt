@@ -6,8 +6,8 @@ import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
 import com.merlo45m.missioncontrol.installer.DirectApkInstaller
-import kotlinx.coroutines.MutableStateFlow
-import kotlinx.coroutines.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class MainViewModel : ViewModel() {
 

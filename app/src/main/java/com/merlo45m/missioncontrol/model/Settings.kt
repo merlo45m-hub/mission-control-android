@@ -1,8 +1,11 @@
 package com.merlo45m.missioncontrol.model
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.flow.map
+import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 data class AppSettings(
     val coderUrl: String = "",
@@ -35,7 +38,8 @@ private val LOCAL_CACHE_CAP_KEY = stringPreferencesKey("local_cache_cap_mb")
 private val WORKSPACE_DISK_CAP_KEY = stringPreferencesKey("workspace_disk_cap_mb")
 private val DESTROY_INSTEAD_OF_STOP_KEY = stringPreferencesKey("destroy_instead_of_stop")
 
-class SettingsStore(private val dataStore: androidx.datastore.rxjava3.RxDataStore<Preferences>) {
+class SettingsStore(private val dataStore: DataStore<Preferences>) {
+
     suspend fun getSettings(): AppSettings = dataStore.data
         .first()
         .map { prefs ->
@@ -51,30 +55,25 @@ class SettingsStore(private val dataStore: androidx.datastore.rxjava3.RxDataStor
                 destroyInsteadOfStop = prefs[DESTROY_INSTEAD_OF_STOP_KEY]?.toBoolean() ?: true,
             )
         }
-        .awaitFirst()
 
     suspend fun saveSettings(settings: AppSettings) {
-        dataStore.updateData { prefs ->
-            prefs.toMutablePreferences().apply {
-                putString(CODER_URL_KEY, settings.coderUrl)
-                putString(CODER_TOKEN_KEY, settings.coderSessionToken)
-                putString(GITHUB_OWNER_KEY, settings.githubOwner)
-                putString(GITHUB_REPO_KEY, settings.githubRepo)
-                putString(GITHUB_PAT_KEY, settings.githubPat)
-                putString(GITHUB_BRANCH_KEY, settings.githubBranch)
-                putString(LOCAL_CACHE_CAP_KEY, settings.localCacheCapMb.toString())
-                putString(WORKSPACE_DISK_CAP_KEY, settings.workspaceDiskCapMb.toString())
-                putString(DESTROY_INSTEAD_OF_STOP_KEY, settings.destroyInsteadOfStop.toString())
-            }
-        }.awaitFirst()
+        dataStore.edit { prefs ->
+            prefs[CODER_URL_KEY] = settings.coderUrl
+            prefs[CODER_TOKEN_KEY] = settings.coderSessionToken
+            prefs[GITHUB_OWNER_KEY] = settings.githubOwner
+            prefs[GITHUB_REPO_KEY] = settings.githubRepo
+            prefs[GITHUB_PAT_KEY] = settings.githubPat
+            prefs[GITHUB_BRANCH_KEY] = settings.githubBranch
+            prefs[LOCAL_CACHE_CAP_KEY] = settings.localCacheCapMb.toString()
+            prefs[WORKSPACE_DISK_CAP_KEY] = settings.workspaceDiskCapMb.toString()
+            prefs[DESTROY_INSTEAD_OF_STOP_KEY] = settings.destroyInsteadOfStop.toString()
+        }
     }
 
     suspend fun clearSecrets() {
-        dataStore.updateData { prefs ->
-            prefs.toMutablePreferences().apply {
-                remove(CODER_TOKEN_KEY)
-                remove(GITHUB_PAT_KEY)
-            }
-        }.awaitFirst()
+        dataStore.edit { prefs ->
+            prefs.remove(CODER_TOKEN_KEY)
+            prefs.remove(GITHUB_PAT_KEY)
+        }
     }
 }

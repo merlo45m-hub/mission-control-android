@@ -7,8 +7,10 @@ import androidx.work.WorkerParameters
 import androidx.work.WorkManager
 import androidx.work.PeriodicWorkRequest
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.Result
 import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.model.SettingsStore
+import com.merlo45m.missioncontrol.model.Workspace
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
 import com.merlo45m.missioncontrol.MissionControlApplication
