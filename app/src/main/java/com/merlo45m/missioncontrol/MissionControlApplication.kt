@@ -6,15 +6,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
-import com.google.crypto.tink.Aead
-import com.google.crypto.tink.AeadConfig
+import com.google.crypto.tink.AeadKeyTemplates
+import com.google.crypto.tink.config.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import com.google.crypto.tink.integration.datastore.android.EncryptedPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import java.io.File
-import java.util.concurrent.Callable
 
 class MissionControlApplication : Application() {
 
@@ -25,7 +24,7 @@ class MissionControlApplication : Application() {
         AeadConfig.register()
 
         val masterKey = AndroidKeysetManager.Builder()
-            .withKeyTemplate(Aead.AES256_GCM)
+            .withKeyTemplate(AeadKeyTemplates.AES256_GCM)
             .withSharedPref(this, "mission_control_keyset", masterKeyAlias)
             .build()
 
@@ -36,8 +35,8 @@ class MissionControlApplication : Application() {
 
         DataStoreFactory.create(
             serializer = serializer,
-            produceFile = Callable { filesDir.resolve("datastore/settings.preferences_pb") },
-            scope = scope.coroutineContext,
+            produceFile = { filesDir.resolve("datastore/settings.preferences_pb") },
+            scope = scope,
             migrations = emptyList()
         )
     }
