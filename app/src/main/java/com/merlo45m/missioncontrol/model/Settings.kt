@@ -41,7 +41,6 @@ private val DESTROY_INSTEAD_OF_STOP_KEY = stringPreferencesKey("destroy_instead_
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun getSettings(): AppSettings = dataStore.data
-        .first()
         .map { prefs ->
             AppSettings(
                 coderUrl = prefs[CODER_URL_KEY] ?: "",
@@ -55,6 +54,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 destroyInsteadOfStop = prefs[DESTROY_INSTEAD_OF_STOP_KEY]?.toBoolean() ?: true,
             )
         }
+        .first()
 
     suspend fun saveSettings(settings: AppSettings) {
         dataStore.edit { prefs ->

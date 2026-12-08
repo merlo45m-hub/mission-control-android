@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
@@ -53,9 +52,9 @@ fun MissionControlScreen(
     // Tab state
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        TabItem(R.string.tab_dashboard, Icons.Filled.Dashboard),
-        TabItem(R.string.tab_terminal, Icons.Filled.Terminal),
-        TabItem(R.string.tab_settings, Icons.Filled.Settings),
+        TabItem(R.string.tab_dashboard, Dashboard),
+        TabItem(R.string.tab_terminal, Terminal),
+        TabItem(R.string.tab_settings, Settings),
     )
 
     Scaffold(
@@ -452,7 +451,7 @@ fun LiveTerminalTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { autoScroll = !autoScroll }) {
                     Icon(
-                        imageVector = if (autoScroll) Icons.Filled.KeyboardArrowDown else Icons.Filled.Pause,
+                        imageVector = if (autoScroll) KeyboardArrowDown else Pause,
                         contentDescription = stringResource(R.string.auto_scroll)
                     )
                 }
