@@ -26,7 +26,7 @@ import com.merlo45m.missioncontrol.MainActivity
 import com.merlo45m.missioncontrol.R
 import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.model.Workspace
-import com.merlo45m.missioncontrol.model.GitHubModels.WorkflowRun
+import com.merlo45m.missioncontrol.model.WorkflowRun
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
 import com.merlo45m.missioncontrol.installer.DirectApkInstaller
