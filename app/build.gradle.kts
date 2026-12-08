@@ -19,15 +19,15 @@ android {
     signingConfigs {
         create("release") {
             val keystoreBase64 = System.getenv("KEYSTORE_BASE64") ?: ""
-            val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            val keyAliasProp = System.getenv("KEY_ALIAS") ?: ""
-            val keyPasswordProp = System.getenv("KEY_PASSWORD") ?: ""
+            val storePasswordEnv = System.getenv("KEYSTORE_PASSWORD") ?: ""
+            val keyAliasEnv = System.getenv("KEY_ALIAS") ?: ""
+            val keyPasswordEnv = System.getenv("KEY_PASSWORD") ?: ""
 
             if (keystoreBase64.isNotBlank()) {
                 storeFile = file("keystore/release.keystore").absoluteFile
-                storePassword = storePassword
-                keyAlias = keyAliasProp
-                keyPassword = keyPasswordProp
+                storePassword = storePasswordEnv
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
             }
         }
     }
