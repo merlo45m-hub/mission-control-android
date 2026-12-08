@@ -8,27 +8,25 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.merlo45m.missioncontrol.MainActivity
 import com.merlo45m.missioncontrol.R
 import com.merlo45m.missioncontrol.model.AppSettings
@@ -42,23 +40,51 @@ import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MissionControlScreen(
     settings: AppSettings,
     onSettingsChange: (AppSettings) -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val viewModel: MissionControlViewModel = viewModel()
+    val viewModel: MissionControlViewModel = remember { MissionControlViewModel() }
     val context = LocalContext.current
+
+    val isTerminalConnected by viewModel.isTerminalConnected.collectAsStateWithLifecycle()
+    val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
+    val workflowRuns by viewModel.workflowRuns.collectAsStateWithLifecycle()
+    val currentWorkspace = workspaces.firstOrNull()
+    val currentRun = workflowRuns.firstOrNull()
 
     // Tab state
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        TabItem(R.string.tab_dashboard, Icons.Filled.Dashboard),
-        TabItem(R.string.tab_terminal, Icons.Filled.Terminal),
-        TabItem(R.string.tab_settings, Icons.Filled.Settings),
+        TabItem(R.string.tab_dashboard, painterResource(R.drawable.ic_tab_dashboard)),
+        TabItem(R.string.tab_terminal, painterResource(R.drawable.ic_tab_terminal)),
+        TabItem(R.string.tab_settings, painterResource(R.drawable.ic_tab_settings)),
     )
+
+    // Keep the agent-stream foreground service alive while the terminal tab is active.
+    LaunchedEffect(selectedTab, isTerminalConnected) {
+        val activity = context as? MainActivity
+        if (selectedTab == 1 && isTerminalConnected) {
+            val diskMb = currentWorkspace?.diskUsedMb() ?: 0L
+            val runStatus = currentRun?.conclusion ?: currentRun?.status ?: "running"
+            activity?.startStreamKeepAliveService(
+                currentWorkspace?.name ?: "Mission Control",
+                "disk ${diskMb}MB | run ${runStatus}"
+            )
+        } else {
+            activity?.stopStreamKeepAliveService()
+        }
+    }
+
+    LaunchedEffect(settings) {
+        viewModel.initialize(context, settings)
+        viewModel.loadDashboard(settings)
+    }
 
     Scaffold(
         topBar = {
@@ -74,18 +100,10 @@ fun MissionControlScreen(
             NavigationBar {
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
-                        icon = { Icon(tab.icon, contentDescription = null) },
+                        icon = { Icon(painter = tab.icon, contentDescription = null) },
                         label = { Text(stringResource(tab.titleRes)) },
                         selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        colors = NavigationBarItemColors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
+                        onClick = { selectedTab = index }
                     )
                 }
             }
@@ -100,7 +118,7 @@ fun MissionControlScreen(
                     viewModel.syncAndDestroy(workspace)
                 },
                 onStreamInstallClick = { run ->
-                    viewModel.streamInstallApk(run)
+                    viewModel.streamInstallApk(run, context)
                 }
             )
             1 -> LiveTerminalTab(
@@ -146,7 +164,7 @@ fun DashboardTab(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (isLoading) CircularProgressIndicator(size = 20.dp)
+                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp))
                 }
 
                 if (workspaces.isEmpty()) {
@@ -406,7 +424,7 @@ fun LiveTerminalTab(
     val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
     val terminalLines by viewModel.terminalLines.collectAsStateWithLifecycle()
     val isConnected by viewModel.isTerminalConnected.collectAsStateWithLifecycle()
-    val autoScroll by remember { mutableStateOf(true) }
+    var autoScroll by remember { mutableStateOf(true) }
     val scrollState = rememberScrollState()
     var selectedWorkspace by remember { mutableStateOf(workspaces.firstOrNull()) }
 
@@ -454,7 +472,7 @@ fun LiveTerminalTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { autoScroll = !autoScroll }) {
                     Icon(
-                        imageVector = if (autoScroll) Icons.Filled.KeyboardArrowDown else Icons.Filled.Pause,
+                        painter = painterResource(if (autoScroll) R.drawable.ic_keyboard_arrow_down else R.drawable.ic_tab_pause),
                         contentDescription = stringResource(R.string.auto_scroll)
                     )
                 }
@@ -542,7 +560,7 @@ fun SettingsTab(
                     label = { Text(stringResource(R.string.coder_url_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Url)
+                    keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -552,7 +570,7 @@ fun SettingsTab(
                     label = { Text(stringResource(R.string.coder_token_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    visualTransformation = androidx.compose.foundation.text.PasswordVisualTransformation()
+                    visualTransformation = PasswordVisualTransformation()
                 )
             }
         }
@@ -594,7 +612,7 @@ fun SettingsTab(
                     label = { Text(stringResource(R.string.github_pat_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    visualTransformation = androidx.compose.foundation.text.PasswordVisualTransformation()
+                    visualTransformation = PasswordVisualTransformation()
                 )
             }
         }
@@ -679,7 +697,7 @@ fun SettingsTab(
 
 private data class TabItem(
     val titleRes: Int,
-    val icon: ImageVector
+    val icon: Painter
 )
 
 class MissionControlViewModel : androidx.lifecycle.ViewModel() {
@@ -705,8 +723,10 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
     private var githubClient: GitHubClient? = null
     private var apkInstaller: DirectApkInstaller? = null
     private var terminalJob: Job? = null
+    private var currentSettings: AppSettings = AppSettings()
 
     fun initialize(context: Context, settings: AppSettings) {
+        currentSettings = settings
         coderClient = CoderClient(settings)
         githubClient = GitHubClient(settings)
         apkInstaller = DirectApkInstaller(context)
@@ -719,10 +739,18 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
         viewModelScope.launch {
             try {
                 coderClient?.getWorkspaces()?.let { result ->
-                    if (result.isSuccess) _workspaces.value = result.getOrNull() ?: emptyList()
+                    if (result.isSuccess) {
+                        _workspaces.value = result.getOrNull() ?: emptyList()
+                    } else {
+                        _error.value = "Failed to load workspaces: ${result.exceptionOrNull()?.message}"
+                    }
                 }
                 githubClient?.getWorkflowRuns()?.let { result ->
-                    if (result.isSuccess) _workflowRuns.value = result.getOrNull() ?: emptyList()
+                    if (result.isSuccess) {
+                        _workflowRuns.value = result.getOrNull() ?: emptyList()
+                    } else {
+                        _error.value = "Failed to load runs: ${result.exceptionOrNull()?.message}"
+                    }
                 }
             } catch (e: Exception) {
                 _error.value = e.message
@@ -760,21 +788,62 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
 
     fun syncAndDestroy(workspace: Workspace) {
         viewModelScope.launch {
-            coderClient?.destroyWorkspace(workspace.id)
-            loadDashboard(AppSettings()) // Will use current settings
+            val client = coderClient
+            val gh = githubClient
+            if (client == null || gh == null) {
+                _error.value = "Clients are not initialized"
+                return@launch
+            }
+            val refreshed = client.getWorkspaceTelemetry(workspace.id)
+            val fresh = refreshed.getOrNull()
+            if (fresh == null) {
+                _error.value = "Could not refresh workspace telemetry: ${refreshed.exceptionOrNull()?.message}"
+                return@launch
+            }
+            val sha = fresh.gitHeadSha()
+            if (sha == "none") {
+                _error.value = "Workspace has no commit; refusing to destroy"
+                return@launch
+            }
+            val remoteResult = gh.getLatestCommit(currentSettings.githubBranch)
+            if (remoteResult.isFailure) {
+                _error.value = "Could not verify GitHub HEAD: ${remoteResult.exceptionOrNull()?.message}"
+                return@launch
+            }
+            val remoteSha = remoteResult.getOrNull()
+            if (remoteSha != sha) {
+                _error.value = "SHA mismatch: workspace=$sha, github=$remoteSha - refusing to destroy"
+                return@launch
+            }
+            val runsResult = gh.getWorkflowRuns(5)
+            if (runsResult.isFailure || runsResult.getOrNull()?.any { it.head_sha == sha } != true) {
+                _error.value = "No GitHub Actions run found for $sha"
+                return@launch
+            }
+            val destroyed = client.destroyWorkspace(workspace.id)
+            _error.value = if (destroyed.isSuccess) {
+                "Workspace destroyed after SHA verification"
+            } else {
+                "Destroy failed: ${destroyed.exceptionOrNull()?.message}"
+            }
+            loadDashboard(currentSettings)
         }
     }
 
-    fun streamInstallApk(run: WorkflowRun) {
+    fun streamInstallApk(run: WorkflowRun, context: Context) {
         _error.value = null
         viewModelScope.launch {
+            val activity = context as? Activity
+            if (activity == null) {
+                _error.value = "Unable to resolve the app activity"
+                return@launch
+            }
             githubClient?.getLatestApkArtifactUrl(run.id)?.let { result ->
                 if (result.isSuccess) {
                     val url = result.getOrNull() ?: return@launch
                     githubClient?.downloadApkStream(url)?.let { streamResult ->
                         if (streamResult.isSuccess) {
                             val channel = streamResult.getOrNull() ?: return@launch
-                            val activity = (LocalContext.current as? Activity) ?: return@launch
                             apkInstaller?.installApkFromStream(channel, activity)?.let { installResult ->
                                 when (installResult) {
                                     is DirectApkInstaller.InstallResult.Success -> {

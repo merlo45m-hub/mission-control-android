@@ -37,37 +37,13 @@ jobs:
           cache: 'gradle'
 
       - name: Decode release keystore
-        if: env.KEYSTORE_BASE64 != ''
-        id: keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release.keystore
-          echo "KEYSTORE_PATH=release.keystore" >> $GITHUB_OUTPUT
-
-      - name: Configure Gradle signing
-        if: steps.keystore.outputs.KEYSTORE_PATH != ''
-        run: |
-          cat >> app/signing.gradle.kts <<EOF
-          import java.io.File
-
-          android {
-              signingConfigs {
-                  create("release") {
-                      val keystoreFile = File("../${{ steps.keystore.outputs.KEYSTORE_PATH }}")
-                      if (keystoreFile.exists()) {
-                          storeFile = keystoreFile
-                          storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-                          keyAlias = System.getenv("KEY_ALIAS") ?: ""
-                          keyPassword = System.getenv("KEY_PASSWORD") ?: ""
-                      }
-                  }
-              }
-              buildTypes {
-                  release {
-                      signingConfig = signingConfigs.getByName("release")
-                  }
-              }
-          }
-          EOF
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is not set; the release APK cannot be signed."
+            exit 1
+          fi
+          mkdir -p build
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > build/release.keystore
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew

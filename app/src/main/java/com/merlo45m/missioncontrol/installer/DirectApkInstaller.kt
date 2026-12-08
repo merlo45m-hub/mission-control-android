@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.core.readBytes
+import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -48,7 +48,7 @@ class DirectApkInstaller(private val context: Context) {
             outputStream = session.openWrite("base.apk", 0, -1)
 
             // Read all bytes from channel and convert to InputStream
-            val bytes = apkStream.readBytes()
+            val bytes = apkStream.toByteArray()
             zipInputStream = ZipInputStream(ByteArrayInputStream(bytes))
 
             var entry: ZipEntry? = zipInputStream.nextEntry

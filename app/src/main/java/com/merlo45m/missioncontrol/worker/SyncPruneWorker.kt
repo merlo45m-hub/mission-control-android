@@ -3,20 +3,20 @@ package com.merlo45m.missioncontrol.worker
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
-import androidx.work.WorkerParameters
-import androidx.work.WorkManager
-import androidx.work.PeriodicWorkRequest
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.Result
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ListenableWorker.Result as WorkResult
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.merlo45m.missioncontrol.MissionControlApplication
 import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.model.SettingsStore
 import com.merlo45m.missioncontrol.model.Workspace
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
-import com.merlo45m.missioncontrol.MissionControlApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 class SyncPruneWorker(
@@ -28,7 +28,31 @@ class SyncPruneWorker(
         const val WORK_NAME = "SyncPruneWorker"
         const val TAG = "SyncPruneWorker"
         private const val SYNC_INTERVAL_MINUTES = 15L
+
+        fun schedulePeriodic(context: Context) {
+            val request = PeriodicWorkRequest.Builder(SyncPruneWorker::class.java, SYNC_INTERVAL_MINUTES, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        }
+
+        fun cancelAll(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        }
+
+        fun triggerNow(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "SyncPruneWorker_OnDemand",
+                ExistingWorkPolicy.REPLACE,
+                androidx.work.OneTimeWorkRequest.Builder(SyncPruneWorker::class.java).build()
+            )
+        }
     }
+
+    private lateinit var currentSettings: AppSettings
 
     private val settingsStore by lazy {
         val app = applicationContext as MissionControlApplication
@@ -36,18 +60,19 @@ class SyncPruneWorker(
     }
 
     private val coderClient by lazy {
-        CoderClient(settingsStore.getSettings())
+        CoderClient(currentSettings)
     }
 
     private val githubClient by lazy {
-        GitHubClient(settingsStore.getSettings())
+        GitHubClient(currentSettings)
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val settings = settingsStore.getSettings()
+    override suspend fun doWork(): WorkResult = withContext(Dispatchers.IO) {
+        currentSettings = settingsStore.getSettings()
+        val settings = currentSettings
         if (!settings.isConfigured()) {
             Log.d(TAG, "Settings not configured, skipping sync")
-            return@withContext Result.success()
+            return@withContext WorkResult.success()
         }
 
         try {
@@ -57,24 +82,25 @@ class SyncPruneWorker(
             // 2. Fetch workspaces
             val workspacesResult = coderClient.getWorkspaces()
             if (workspacesResult.isFailure) {
-                return@withContext Result.retry()
+                return@withContext WorkResult.retry()
             }
 
             val workspaces = workspacesResult.getOrNull() ?: emptyList()
             if (workspaces.isEmpty()) {
                 Log.d(TAG, "No workspaces found")
-                return@withContext Result.success()
+                return@withContext WorkResult.success()
             }
 
             // Process each workspace
             for (workspace in workspaces) {
-                processWorkspace(workspace, settings)
+                val result = processWorkspace(workspace, settings)
+                if (result !is WorkResult.Success) return@withContext result
             }
 
-            Result.success()
+            WorkResult.success()
         } catch (e: Exception) {
             Log.e(TAG, "SyncPruneWorker failed", e)
-            Result.retry()
+            WorkResult.retry()
         }
     }
 
@@ -89,11 +115,11 @@ class SyncPruneWorker(
         }
     }
 
-    private suspend fun processWorkspace(workspace: Workspace, settings: AppSettings) {
+    private suspend fun processWorkspace(workspace: Workspace, settings: AppSettings): WorkResult {
         val workspaceId = workspace.id
-        val diskUsedMb = workspace.diskUsedMb()
-        val gitHeadSha = workspace.gitHeadSha()
-        val dirtyCount = workspace.dirtyFilesCount()
+        var diskUsedMb = workspace.diskUsedMb()
+        var gitHeadSha = workspace.gitHeadSha()
+        var dirtyCount = workspace.dirtyFilesCount()
 
         Log.d(TAG, "Workspace $workspaceId: disk=${diskUsedMb}MB, sha=$gitHeadSha, dirty=$dirtyCount")
 
@@ -101,7 +127,7 @@ class SyncPruneWorker(
         val shouldSync = diskUsedMb >= settings.workspaceDiskCapMb || dirtyCount > 0
         if (!shouldSync) {
             Log.d(TAG, "Workspace $workspaceId below thresholds, skipping")
-            return
+            return WorkResult.success()
         }
 
         // Pre-sync step: if dirty files, run coder-threshold-sync
@@ -113,12 +139,19 @@ class SyncPruneWorker(
                 if (syncResult.isFailure) {
                     Log.w(TAG, "coder-threshold-sync failed: ${syncResult.exceptionOrNull()?.message}")
                     // Don't retry here - we'll check again next cycle
-                    return
+                    return WorkResult.success()
                 }
-                // Re-fetch telemetry after sync
+                // Re-fetch telemetry after sync and use the refreshed SHA/dirty count.
                 val refreshed = coderClient.getWorkspaceTelemetry(workspaceId)
-                if (refreshed.isSuccess) {
-                    // Use refreshed values
+                if (refreshed.isFailure) {
+                    Log.w(TAG, "Failed to re-fetch telemetry after sync: ${refreshed.exceptionOrNull()?.message}")
+                    return WorkResult.retry()
+                }
+                val refreshedWorkspace = refreshed.getOrNull()
+                if (refreshedWorkspace != null) {
+                    gitHeadSha = refreshedWorkspace.gitHeadSha()
+                    dirtyCount = refreshedWorkspace.dirtyFilesCount()
+                    diskUsedMb = refreshedWorkspace.diskUsedMb()
                 }
             }
         }
@@ -129,7 +162,7 @@ class SyncPruneWorker(
             if (githubShaResult.isFailure) {
                 Log.w(TAG, "Failed to fetch GitHub SHA: ${githubShaResult.exceptionOrNull()?.message}")
                 // VPN/Offline guard - don't wipe state, just retry
-                return Result.retry()
+                return WorkResult.retry()
             }
 
             val remoteSha = githubShaResult.getOrNull() ?: ""
@@ -148,58 +181,28 @@ class SyncPruneWorker(
                         }
                     } else {
                         Log.w(TAG, "No GitHub Actions run found for $gitHeadSha, retrying later")
-                        return Result.retry()
+                        return WorkResult.retry()
                     }
                 }
             } else {
                 Log.w(TAG, "SHA mismatch: workspace=$gitHeadSha, github=$remoteSha - uncommitted work exists")
                 // Notify UI about uncommitted changes (via notification or broadcast)
                 notifyUncommittedChanges(workspaceId, gitHeadSha, remoteSha)
-                return Result.retry()
+                return WorkResult.retry()
             }
         } else {
             Log.w(TAG, "Workspace $workspaceId has no git HEAD SHA")
         }
+
+        return WorkResult.success()
     }
 
     private fun notifyUncommittedChanges(workspaceId: String, workspaceSha: String, githubSha: String) {
         // Could send a broadcast or notification here
         Log.w(TAG, "UNCOMMITTED: workspace=$workspaceId local=$workspaceSha remote=$githubSha")
     }
-
-    companion object {
-        fun schedulePeriodic(context: Context) {
-            val request = PeriodicWorkRequest.Builder(SyncPruneWorker::class.java, SYNC_INTERVAL_MINUTES, TimeUnit.MINUTES)
-                .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request
-            )
-        }
-
-        fun cancelAll(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-        }
-
-        fun triggerNow(context: Context) {
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "SyncPruneWorker_OnDemand",
-                ExistingPeriodicWorkPolicy.REPLACE,
-                androidx.work.OneTimeWorkRequest.Builder(SyncPruneWorker::class.java).build()
-            )
-        }
-    }
 }
 
-private fun AppSettings.isConfigured(): Boolean {
-    return coderUrl.isNotBlank() && coderSessionToken.isNotBlank() &&
-           githubOwner.isNotBlank() && githubRepo.isNotBlank() && githubPat.isNotBlank()
-}
-
-private fun File.walkTopDown(): Sequence<File> = sequence {
-    if (isDirectory) {
-        listFiles()?.forEach { it.walkTopDown().forEach { yield(it) } }
-    }
-    yield(this)
-}
+private fun AppSettings.isConfigured(): Boolean =
+    coderUrl.isNotBlank() && coderSessionToken.isNotBlank() &&
+        githubOwner.isNotBlank() && githubRepo.isNotBlank() && githubPat.isNotBlank()

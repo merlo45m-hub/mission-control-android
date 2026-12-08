@@ -128,6 +128,8 @@ class CoderClient(private val settings: AppSettings) {
                                 if (buffer.size > 500) buffer.removeFirst()
                                 trySend(buffer.toList())
                             }
+                            is Frame.Binary -> { }
+                            is Frame.Ping, is Frame.Pong -> { }
                             is Frame.Close -> {
                                 close()
                             }

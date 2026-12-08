@@ -2,12 +2,14 @@ package com.merlo45m.missioncontrol.ui
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
@@ -69,7 +71,7 @@ fun MissionControlTheme(
     }
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = MissionControlTypography,
+        typography = Typography(),
         content = content
     )
 }

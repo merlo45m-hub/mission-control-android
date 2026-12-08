@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0"
 }
 
 android {
@@ -16,18 +17,15 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    val keystoreFile = rootProject.layout.buildDirectory.file("release.keystore").get().asFile
+
     signingConfigs {
         create("release") {
-            val keystoreBase64 = System.getenv("KEYSTORE_BASE64") ?: ""
-            val storePasswordEnv = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            val keyAliasEnv = System.getenv("KEY_ALIAS") ?: ""
-            val keyPasswordEnv = System.getenv("KEY_PASSWORD") ?: ""
-
-            if (keystoreBase64.isNotBlank()) {
-                storeFile = file("keystore/release.keystore").absoluteFile
-                storePassword = storePasswordEnv
-                keyAlias = keyAliasEnv
-                keyPassword = keyPasswordEnv
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("KEY_PASSWORD") ?: ""
             }
         }
     }
@@ -54,10 +52,6 @@ android {
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += listOf("-Xopt-in=kotlin.RequiresOptIn")
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
     }
 
     packaging {
