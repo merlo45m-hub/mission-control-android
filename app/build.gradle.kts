@@ -19,15 +19,15 @@ android {
     signingConfigs {
         create("release") {
             val keystoreBase64 = System.getenv("KEYSTORE_BASE64") ?: ""
-            val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            val keyAlias = System.getenv("KEY_ALIAS") ?: ""
-            val keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+            val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+            val keyAliasProp = System.getenv("KEY_ALIAS") ?: ""
+            val keyPasswordProp = System.getenv("KEY_PASSWORD") ?: ""
 
             if (keystoreBase64.isNotBlank()) {
                 storeFile = file("keystore/release.keystore").absoluteFile
-                storePassword = keystorePassword
-                keyAlias = keyAlias
-                keyPassword = keyPassword
+                storePassword = storePassword
+                keyAlias = keyAliasProp
+                keyPassword = keyPasswordProp
             }
         }
     }
@@ -60,7 +60,7 @@ android {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
 
-    packagingOptions {
+    packaging {
         resources {
             excludes += listOf("META-INF/*.kotlin_module")
         }
