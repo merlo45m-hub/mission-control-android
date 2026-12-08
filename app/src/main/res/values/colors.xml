@@ -2,8 +2,10 @@
 <resources>
     <!-- Dark theme (default) -->
     <color name="mission_primary">#FF6B9D</color>
+    <color name="mission_primary_variant">#CC557A</color>
     <color name="mission_primary_container">#FF99BB</color>
     <color name="mission_secondary">#4ECDC4</color>
+    <color name="mission_secondary_variant">#3DBBB2</color>
     <color name="mission_secondary_container">#7EE5DD</color>
     <color name="mission_tertiary">#FFD166</color>
     <color name="mission_tertiary_container">#FFE8A3</color>
