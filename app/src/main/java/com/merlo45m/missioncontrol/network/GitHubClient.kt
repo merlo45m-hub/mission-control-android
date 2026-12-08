@@ -13,6 +13,7 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.auth.*
 import io.ktor.client.plugins.auth.providers.*
 import io.ktor.client.plugins.HttpRequestHeaders
+import io.ktor.client.plugins.HttpRequestHeaders.Companion.install
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -31,7 +32,7 @@ class GitHubClient(private val settings: AppSettings) {
                 loadTokens { BearerTokens(settings.githubPat, "") }
             }
         }
-        install(HttpRequestHeaders) {
+        defaultRequest {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "MissionControl-Android/1.0")
         }

@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -43,7 +42,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun getSettings(): AppSettings = dataStore.data
         .first()
-        .map { prefs: Preferences ->
+        .map { prefs ->
             AppSettings(
                 coderUrl = prefs[CODER_URL_KEY] ?: "",
                 coderSessionToken = prefs[CODER_TOKEN_KEY] ?: "",

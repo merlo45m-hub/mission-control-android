@@ -14,7 +14,7 @@ import com.merlo45m.missioncontrol.model.SettingsStore
 import com.merlo45m.missioncontrol.ui.MissionControlScreen
 import com.merlo45m.missioncontrol.ui.MissionControlTheme
 import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
-import com.merlo45m.missioncontrol.worker.SyncPruneWorker.schedulePeriodic
+import com.merlo45m.missioncontrol.worker.SyncPruneWorker
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
                             // Re-initialize clients with new settings
                             viewModel.initializeClients(newSettings)
                             // Reschedule sync worker
-                            SyncPruneWorker.schedulePeriodic(this@MainActivity)
+                            SyncPruneWorker.Companion.schedulePeriodic(this@MainActivity)
                         },
                         onNavigateToSettings = {}
                     )
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // Schedule periodic sync worker
-        SyncPruneWorker.schedulePeriodic(this)
+        SyncPruneWorker.Companion.schedulePeriodic(this)
     }
 
     override fun onDestroy() {
