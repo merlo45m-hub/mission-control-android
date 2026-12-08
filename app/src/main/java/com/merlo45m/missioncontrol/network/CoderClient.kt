@@ -5,7 +5,7 @@ import com.merlo45m.missioncontrol.model.Workspace
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
-import io.ktor.client.plugins.websockets.*
+import io.ktor.client.plugins.websocket.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.auth.*
 import io.ktor.client.plugins.auth.providers.*

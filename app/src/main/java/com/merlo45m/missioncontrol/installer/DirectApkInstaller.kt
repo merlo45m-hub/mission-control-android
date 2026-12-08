@@ -31,7 +31,7 @@ class DirectApkInstaller(private val context: Context) {
     ): InstallResult = withContext(Dispatchers.IO) {
         val packageInstaller = context.packageManager.packageInstaller
         val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            .setAppPackageName("com.merlo45m.missioncontrol")
+        sessionParams.setAppPackageName("com.merlo45m.missioncontrol")
 
         var sessionId: Int
         try {

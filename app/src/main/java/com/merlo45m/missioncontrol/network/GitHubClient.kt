@@ -30,7 +30,7 @@ class GitHubClient(private val settings: AppSettings) {
                 loadTokens { BearerTokens(settings.githubPat, "") }
             }
         }
-        defaultRequest {
+        install(RequestHeaders) {
             header(HttpHeaders.Accept, "application/vnd.github+json")
             header(HttpHeaders.UserAgent, "MissionControl-Android/1.0")
         }

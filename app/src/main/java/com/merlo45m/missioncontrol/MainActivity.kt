@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                     color = androidx.compose.material3.MaterialTheme.colorScheme.background
                 ) {
                     MissionControlScreen(
-                        settings = viewModel.settings,
+                        settings = viewModel.settings.value,
                         onSettingsChange = { newSettings ->
                             viewModel.updateSettings(newSettings)
                             settingsStore.saveSettings(newSettings)

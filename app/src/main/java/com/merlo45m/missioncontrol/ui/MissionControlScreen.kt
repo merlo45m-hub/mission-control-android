@@ -9,19 +9,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.fontWeight
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.compose.collectAsStateWithLifecycle
 import com.merlo45m.missioncontrol.MainActivity
 import com.merlo45m.missioncontrol.R
 import com.merlo45m.missioncontrol.model.AppSettings
@@ -46,9 +52,9 @@ fun MissionControlScreen(
     // Tab state
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        TabItem(R.string.tab_dashboard, Icons.Default.Dashboard),
-        TabItem(R.string.tab_terminal, Icons.Default.Terminal),
-        TabItem(R.string.tab_settings, Icons.Default.Settings),
+        TabItem(R.string.tab_dashboard, painterResource(Icons.Filled.Dashboard)),
+        TabItem(R.string.tab_terminal, painterResource(Icons.Filled.Terminal)),
+        TabItem(R.string.tab_settings, painterResource(Icons.Filled.Settings)),
     )
 
     Scaffold(
@@ -668,7 +674,7 @@ fun SettingsTab(
 
 private data class TabItem(
     val titleRes: Int,
-    val icon: androidx.compose.material.icons.Icons.Default
+    val icon: androidx.compose.ui.graphics.painter.Painter
 )
 
 class MissionControlViewModel : androidx.lifecycle.ViewModel() {
