@@ -14,7 +14,7 @@ import com.merlo45m.missioncontrol.model.SettingsStore
 import com.merlo45m.missioncontrol.ui.MissionControlScreen
 import com.merlo45m.missioncontrol.ui.MissionControlTheme
 import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
-import com.merlo45m.missioncontrol.worker.SyncPruneWorker
+import com.merlo45m.missioncontrol.worker.SyncPruneWorker.schedulePeriodic
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {

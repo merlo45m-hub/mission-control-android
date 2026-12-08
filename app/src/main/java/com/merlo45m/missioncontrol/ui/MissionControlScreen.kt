@@ -9,25 +9,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merlo45m.missioncontrol.MainActivity
 import com.merlo45m.missioncontrol.R
 import com.merlo45m.missioncontrol.model.AppSettings
@@ -52,9 +52,9 @@ fun MissionControlScreen(
     // Tab state
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
-        TabItem(R.string.tab_dashboard, painterResource(Icons.Filled.Dashboard)),
-        TabItem(R.string.tab_terminal, painterResource(Icons.Filled.Terminal)),
-        TabItem(R.string.tab_settings, painterResource(Icons.Filled.Settings)),
+        TabItem(R.string.tab_dashboard, Dashboard),
+        TabItem(R.string.tab_terminal, Terminal),
+        TabItem(R.string.tab_settings, Settings),
     )
 
     Scaffold(
@@ -75,11 +75,13 @@ fun MissionControlScreen(
                         label = { Text(stringResource(tab.titleRes)) },
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        colors = NavigationBarDefaults.navigationBarItemColors(
+                        colors = NavigationBarItemColors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             selectedTextColor = MaterialTheme.colorScheme.primary,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            containerColor = MaterialTheme.colorScheme.surface
                         )
                     )
                 }
@@ -449,7 +451,7 @@ fun LiveTerminalTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(onClick = { autoScroll = !autoScroll }) {
                     Icon(
-                        imageVector = if (autoScroll) Icons.Default.KeyboardArrowDown else Icons.Default.Pause,
+                        imageVector = if (autoScroll) KeyboardArrowDown else Pause,
                         contentDescription = stringResource(R.string.auto_scroll)
                     )
                 }
@@ -473,7 +475,7 @@ fun LiveTerminalTab(
                 containerColor = Color(0xFF0D0D0D)
             )
         ) {
-            androidx.compose.foundation.Text(
+            Text(
                 text = buildAnnotatedString {
                     terminalLines.forEach { line ->
                         append(line + "\n")
@@ -674,7 +676,7 @@ fun SettingsTab(
 
 private data class TabItem(
     val titleRes: Int,
-    val icon: androidx.compose.ui.graphics.painter.Painter
+    val icon: ImageVector
 )
 
 class MissionControlViewModel : androidx.lifecycle.ViewModel() {

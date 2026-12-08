@@ -43,7 +43,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun getSettings(): AppSettings = dataStore.data
         .first()
-        .map { prefs ->
+        .map { prefs: Preferences ->
             AppSettings(
                 coderUrl = prefs[CODER_URL_KEY] ?: "",
                 coderSessionToken = prefs[CODER_TOKEN_KEY] ?: "",

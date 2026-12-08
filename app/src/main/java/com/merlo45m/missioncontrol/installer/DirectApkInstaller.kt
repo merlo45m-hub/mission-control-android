@@ -54,7 +54,12 @@ class DirectApkInstaller(private val context: Context) {
             var entry: ZipEntry? = zipInputStream.nextEntry
             while (entry != null) {
                 if (entry.name.endsWith(".apk") || entry.name == "base.apk") {
-                    zipInputStream.copyTo(outputStream)
+                    val buffer = ByteArray(8192)
+                    var len = zipInputStream.read(buffer)
+                    while (len > 0) {
+                        outputStream.write(buffer, 0, len)
+                        len = zipInputStream.read(buffer)
+                    }
                     break
                 }
                 entry = zipInputStream.nextEntry
