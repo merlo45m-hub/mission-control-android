@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.MissionControl" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.MissionControl" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/mission_primary</item>
         <item name="colorPrimaryContainer">@color/mission_primary_container</item>
         <item name="colorSecondary">@color/mission_secondary</item>
