@@ -9,7 +9,7 @@ sealed interface SyncDestroyCheck {
     data class Ready(val workspaceSha: String, val remoteSha: String) : SyncDestroyCheck
     data class Dirty(val dirtyCount: Int, val workspaceSha: String?, val remoteSha: String?) : SyncDestroyCheck
     data class ShaMismatch(val workspaceSha: String, val remoteSha: String) : SyncDestroyCheck
-    data class NoRun(val workspaceSha: String) : SyncDestroyCheck
+    data class NoRun(val workspaceSha: String, val remoteSha: String) : SyncDestroyCheck
     data class UnknownSha(val workspaceSha: String?) : SyncDestroyCheck
 }
 
@@ -52,7 +52,7 @@ object SyncDestroyPolicy {
             return SyncDestroyCheck.ShaMismatch(ws, remote)
         }
         if (!workflowRunOk) {
-            return SyncDestroyCheck.NoRun(ws)
+            return SyncDestroyCheck.NoRun(ws, remote)
         }
         return SyncDestroyCheck.Ready(ws, remote)
     }
