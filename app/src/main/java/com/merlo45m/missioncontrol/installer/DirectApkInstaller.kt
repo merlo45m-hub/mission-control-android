@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +102,7 @@ class DirectApkInstaller(private val context: Context) {
                 try {
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
-                        val read = apkStream.readAvailable(buffer, 0, buffer.size)
+                        val read = apkStream.readAvailable(buffer)
                         if (read < 0) break
                         pipeOut.write(buffer, 0, read)
                     }
