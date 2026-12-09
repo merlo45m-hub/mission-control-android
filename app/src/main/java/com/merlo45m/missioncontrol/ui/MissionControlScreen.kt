@@ -35,6 +35,8 @@ import com.merlo45m.missioncontrol.model.WorkflowRun
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
 import com.merlo45m.missioncontrol.installer.DirectApkInstaller
+import com.merlo45m.missioncontrol.worker.PrepareForDestroy
+import com.merlo45m.missioncontrol.worker.SyncDestroyCoordinator
 import com.merlo45m.missioncontrol.worker.SyncPruneWorker
 import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
 import kotlinx.coroutines.*
@@ -794,39 +796,23 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
                 _error.value = "Clients are not initialized"
                 return@launch
             }
-            val refreshed = client.getWorkspaceTelemetry(workspace.id)
-            val fresh = refreshed.getOrNull()
-            if (fresh == null) {
-                _error.value = "Could not refresh workspace telemetry: ${refreshed.exceptionOrNull()?.message}"
-                return@launch
+            when (val result = SyncDestroyCoordinator(client, gh).prepare(workspace, currentSettings.githubBranch)) {
+                is PrepareForDestroy.Ready -> {
+                    val destroyed = client.destroyWorkspace(workspace.id)
+                    _error.value = if (destroyed.isSuccess) {
+                        "Workspace destroyed after SHA verification"
+                    } else {
+                        "Destroy failed: ${destroyed.exceptionOrNull()?.message}"
+                    }
+                    loadDashboard(currentSettings)
+                }
+                is PrepareForDestroy.Blocked -> {
+                    _error.value = "Refusing to destroy: ${result.reason}"
+                }
+                is PrepareForDestroy.SyncFailed -> {
+                    _error.value = "Sync failed: ${result.message} - refusing to destroy"
+                }
             }
-            val sha = fresh.gitHeadSha()
-            if (sha == "none") {
-                _error.value = "Workspace has no commit; refusing to destroy"
-                return@launch
-            }
-            val remoteResult = gh.getLatestCommit(currentSettings.githubBranch)
-            if (remoteResult.isFailure) {
-                _error.value = "Could not verify GitHub HEAD: ${remoteResult.exceptionOrNull()?.message}"
-                return@launch
-            }
-            val remoteSha = remoteResult.getOrNull()
-            if (remoteSha != sha) {
-                _error.value = "SHA mismatch: workspace=$sha, github=$remoteSha - refusing to destroy"
-                return@launch
-            }
-            val runsResult = gh.getWorkflowRuns(5)
-            if (runsResult.isFailure || runsResult.getOrNull()?.any { it.head_sha == sha } != true) {
-                _error.value = "No GitHub Actions run found for $sha"
-                return@launch
-            }
-            val destroyed = client.destroyWorkspace(workspace.id)
-            _error.value = if (destroyed.isSuccess) {
-                "Workspace destroyed after SHA verification"
-            } else {
-                "Destroy failed: ${destroyed.exceptionOrNull()?.message}"
-            }
-            loadDashboard(currentSettings)
         }
     }
 
