@@ -5,12 +5,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.os.Bundle
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,6 +46,9 @@ class DirectApkInstaller(private val context: Context) {
         requestCode: Int = 1234
     ): InstallResult = withContext(Dispatchers.IO) {
         val packageInstaller = context.packageManager.packageInstaller
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            return@withContext InstallResult.Failure("Allow installation from this source in settings")
+        }
         val sessionParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         sessionParams.setAppPackageName(PACKAGE_NAME)
 
@@ -63,24 +66,25 @@ class DirectApkInstaller(private val context: Context) {
 
         val result = CompletableDeferred<InstallResult>()
         val callback = object : PackageInstaller.SessionCallback() {
-            override fun onPendingIntent(callbackSessionId: Int, intent: Intent) {
+            override fun onCreated(callbackSessionId: Int) {
+            }
+
+            override fun onBadgingChanged(callbackSessionId: Int) {
+            }
+
+            override fun onActiveChanged(callbackSessionId: Int, active: Boolean) {
+            }
+
+            override fun onProgressChanged(callbackSessionId: Int, progress: Float) {
+            }
+
+            override fun onFinished(callbackSessionId: Int, success: Boolean) {
                 if (callbackSessionId != sessionId) return
-                activity.runOnUiThread {
-                    if (!activity.isFinishing && !activity.isDestroyed) {
-                        runCatching { activity.startActivity(intent) }
-                    }
+                if (success) {
+                    result.complete(InstallResult.Success(PACKAGE_NAME))
+                } else {
+                    result.complete(InstallResult.Failure("Install failed"))
                 }
-            }
-
-            override fun onInstallSuccess(callbackSessionId: Int, extras: Bundle?) {
-                if (callbackSessionId != sessionId) return
-                val packageName = extras?.getString(PackageInstaller.EXTRA_PACKAGE_NAME) ?: PACKAGE_NAME
-                result.complete(InstallResult.Success(packageName))
-            }
-
-            override fun onInstallFailure(callbackSessionId: Int, errorCode: Int) {
-                if (callbackSessionId != sessionId) return
-                result.complete(InstallResult.Failure("Install failed (code $errorCode)"))
             }
         }
 
@@ -97,7 +101,7 @@ class DirectApkInstaller(private val context: Context) {
                 try {
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
-                        val read = apkStream.readAvailable(buffer)
+                        val read = apkStream.readAvailable(buffer, 0, buffer.size)
                         if (read < 0) break
                         pipeOut.write(buffer, 0, read)
                     }
@@ -111,7 +115,7 @@ class DirectApkInstaller(private val context: Context) {
                 val apkEntry = findApkEntry(zip)
                 if (apkEntry == null) {
                     result.complete(InstallResult.Failure("No APK found in ZIP stream"))
-                    return@withContext
+                    return@withContext InstallResult.Failure("No APK found in ZIP stream")
                 }
 
                 output = session.openWrite("base.apk", 0, apkEntry.size)
@@ -146,7 +150,7 @@ class DirectApkInstaller(private val context: Context) {
                 ?: return@withContext InstallResult.Failure("Timed out waiting for installation confirmation")
             installResult
         } catch (e: Exception) {
-            runCatching { session.abort() }
+            runCatching { session.close() }
             InstallResult.Failure("Install failed: ${e.message}")
         } finally {
             runCatching { output?.close() }
