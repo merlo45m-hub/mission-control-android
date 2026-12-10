@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 @Composable
 fun MissionControlScreen(
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: suspend (AppSettings) -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
     val viewModel: MissionControlViewModel = remember { MissionControlViewModel() }
@@ -529,7 +529,7 @@ fun LiveTerminalTab(
 fun SettingsTab(
     modifier: Modifier,
     settings: AppSettings,
-    onSettingsChange: (AppSettings) -> Unit,
+    onSettingsChange: suspend (AppSettings) -> Unit,
 ) {
     var coderUrl by remember { mutableStateOf(settings.coderUrl) }
     var coderToken by remember { mutableStateOf(settings.coderSessionToken) }
@@ -550,13 +550,76 @@ fun SettingsTab(
         }
     }
 
+    val scope = rememberCoroutineScope()
+
+    suspend fun save() {
+        val missing = when {
+            coderUrl.isBlank() -> "Enter the Coder URL"
+            coderToken.isBlank() -> "Enter the Coder session token"
+            githubOwner.isBlank() -> "Enter the GitHub owner"
+            githubRepo.isBlank() -> "Enter the GitHub repo"
+            githubPat.isBlank() -> "Enter a GitHub PAT"
+            else -> null
+        }
+        formError = missing
+        if (missing != null) {
+            saved = false
+            return
+        }
+        try {
+            onSettingsChange(
+                AppSettings(
+                    coderUrl = coderUrl,
+                    coderSessionToken = coderToken,
+                    githubOwner = githubOwner,
+                    githubRepo = githubRepo,
+                    githubPat = githubPat,
+                    githubBranch = githubBranch.ifBlank { "main" },
+                    localCacheCapMb = localCacheCap,
+                    workspaceDiskCapMb = workspaceDiskCap,
+                    destroyInsteadOfStop = destroyInsteadOfStop,
+                )
+            )
+            saved = true
+        } catch (e: Exception) {
+            formError = "Could not save: ${e.message}"
+            saved = false
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp)
+            .imePadding()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Button(
+            onClick = { scope.launch { save() } },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text("Save settings")
+        }
+        if (formError != null) {
+            Text(
+                text = formError!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (saved) {
+            Text(
+                text = "Settings saved",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
         // Coder Section
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -680,32 +743,7 @@ fun SettingsTab(
 
         // Save Button
         Button(
-            onClick = {
-                val missing = when {
-                    coderUrl.isBlank() -> "Enter the Coder URL"
-                    coderToken.isBlank() -> "Enter the Coder session token"
-                    githubOwner.isBlank() -> "Enter the GitHub owner"
-                    githubRepo.isBlank() -> "Enter the GitHub repo"
-                    githubPat.isBlank() -> "Enter a GitHub PAT"
-                    else -> null
-                }
-                formError = missing
-                if (missing != null) return@Button
-                saved = true
-                onSettingsChange(
-                    AppSettings(
-                        coderUrl = coderUrl,
-                        coderSessionToken = coderToken,
-                        githubOwner = githubOwner,
-                        githubRepo = githubRepo,
-                        githubPat = githubPat,
-                        githubBranch = githubBranch.ifBlank { "main" },
-                        localCacheCapMb = localCacheCap,
-                        workspaceDiskCapMb = workspaceDiskCap,
-                        destroyInsteadOfStop = destroyInsteadOfStop,
-                    )
-                )
-            },
+            onClick = { scope.launch { save() } },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -713,20 +751,6 @@ fun SettingsTab(
             )
         ) {
             Text(stringResource(R.string.save))
-        }
-        if (formError != null) {
-            Text(
-                text = formError!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        if (saved) {
-            Text(
-                text = "Settings saved",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall
-            )
         }
     }
 }

@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         onSettingsChange = { newSettings ->
                             viewModel.updateSettings(newSettings)
-                            lifecycleScope.launch { settingsStore.saveSettings(newSettings) }
+                            settingsStore.saveSettings(newSettings)
                             // Re-initialize clients with new settings
                             viewModel.initializeClients(newSettings)
                             // Reschedule sync worker
