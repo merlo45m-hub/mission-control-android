@@ -43,7 +43,7 @@ class GitHubClient(private val settings: AppSettings) {
             val commit = response.body<GitHubCommit>()
             Result.success(commit.sha)
         } else {
-            Result.failure(Exception("Failed to fetch latest commit: ${response.status}"))
+            Result.failure(Exception("Failed to fetch latest commit for $owner/$repo:$branch: ${response.status}"))
         }
     } catch (e: Exception) {
         Result.failure(e)
@@ -57,7 +57,7 @@ class GitHubClient(private val settings: AppSettings) {
             val body = response.body<WorkflowRunsResponse>()
             Result.success(body.workflow_runs)
         } else {
-            Result.failure(Exception("Failed to fetch workflow runs: ${response.status}"))
+            Result.failure(Exception("Failed to fetch workflow runs for $owner/$repo: ${response.status}"))
         }
     } catch (e: Exception) {
         Result.failure(e)
@@ -74,7 +74,7 @@ class GitHubClient(private val settings: AppSettings) {
                 Result.failure(Exception("No app-release artifact found"))
             }
         } else {
-            Result.failure(Exception("Failed to fetch artifacts: ${response.status}"))
+            Result.failure(Exception("Failed to fetch artifacts for $owner/$repo: ${response.status}"))
         }
     } catch (e: Exception) {
         Result.failure(e)

@@ -540,6 +540,15 @@ fun SettingsTab(
     var localCacheCap by remember { mutableStateOf(settings.localCacheCapMb) }
     var workspaceDiskCap by remember { mutableStateOf(settings.workspaceDiskCapMb) }
     var destroyInsteadOfStop by remember { mutableStateOf(settings.destroyInsteadOfStop) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(false) }
+
+    LaunchedEffect(saved) {
+        if (saved) {
+            delay(3000)
+            saved = false
+        }
+    }
 
     Column(
         modifier = modifier
@@ -672,17 +681,30 @@ fun SettingsTab(
         // Save Button
         Button(
             onClick = {
-                onSettingsChange(AppSettings(
-                    coderUrl = coderUrl,
-                    coderSessionToken = coderToken,
-                    githubOwner = githubOwner,
-                    githubRepo = githubRepo,
-                    githubPat = githubPat,
-                    githubBranch = githubBranch,
-                    localCacheCapMb = localCacheCap,
-                    workspaceDiskCapMb = workspaceDiskCap,
-                    destroyInsteadOfStop = destroyInsteadOfStop,
-                ))
+                val missing = when {
+                    coderUrl.isBlank() -> "Enter the Coder URL"
+                    coderToken.isBlank() -> "Enter the Coder session token"
+                    githubOwner.isBlank() -> "Enter the GitHub owner"
+                    githubRepo.isBlank() -> "Enter the GitHub repo"
+                    githubPat.isBlank() -> "Enter a GitHub PAT"
+                    else -> null
+                }
+                formError = missing
+                if (missing != null) return@Button
+                saved = true
+                onSettingsChange(
+                    AppSettings(
+                        coderUrl = coderUrl,
+                        coderSessionToken = coderToken,
+                        githubOwner = githubOwner,
+                        githubRepo = githubRepo,
+                        githubPat = githubPat,
+                        githubBranch = githubBranch.ifBlank { "main" },
+                        localCacheCapMb = localCacheCap,
+                        workspaceDiskCapMb = workspaceDiskCap,
+                        destroyInsteadOfStop = destroyInsteadOfStop,
+                    )
+                )
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
@@ -691,6 +713,20 @@ fun SettingsTab(
             )
         ) {
             Text(stringResource(R.string.save))
+        }
+        if (formError != null) {
+            Text(
+                text = formError!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (saved) {
+            Text(
+                text = "Settings saved",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
