@@ -4,6 +4,7 @@ import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.model.Workspace
 import io.ktor.client.*
 import io.ktor.client.call.*
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.websocket.*
 import io.ktor.client.plugins.contentnegotiation.*
