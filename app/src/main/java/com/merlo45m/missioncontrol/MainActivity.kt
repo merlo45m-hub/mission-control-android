@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.merlo45m.missioncontrol.model.AppSettings
 import com.merlo45m.missioncontrol.model.SettingsStore
@@ -28,13 +29,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val settings = viewModel.settings.collectAsStateWithLifecycle().value
             MissionControlTheme {
                 Surface(
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                     color = androidx.compose.material3.MaterialTheme.colorScheme.background
                 ) {
                     MissionControlScreen(
-                        settings = viewModel.settings.value,
+                        settings = settings,
                         onSettingsChange = { newSettings ->
                             viewModel.updateSettings(newSettings)
                             lifecycleScope.launch { settingsStore.saveSettings(newSettings) }
