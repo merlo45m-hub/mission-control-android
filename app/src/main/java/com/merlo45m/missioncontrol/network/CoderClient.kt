@@ -32,6 +32,9 @@ class CoderClient(private val settings: AppSettings) {
                 loadTokens { BearerTokens(settings.coderSessionToken, "") }
             }
         }
+        defaultRequest {
+            header("Coder-Session-Token", settings.coderSessionToken)
+        }
         expectSuccess = false
     }
 
