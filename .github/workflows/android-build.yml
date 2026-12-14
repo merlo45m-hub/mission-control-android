@@ -44,7 +44,9 @@ jobs:
             mv cmdline-tools/bin cmdline-tools/lib latest/
             rm -rf cmdline-tools cmdline-tools.zip
           fi
+          set +o pipefail
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          set -o pipefail
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
 
       - name: Set up Gradle
