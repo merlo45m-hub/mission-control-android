@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Mission Control</string>
     <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_build">Build</string>
     <string name="tab_terminal">Live Terminal</string>
     <string name="tab_settings">Settings</string>
 

@@ -1,9 +1,12 @@
 package com.merlo45m.missioncontrol.ui
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.webkit.WebView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,10 +33,13 @@ import androidx.lifecycle.viewModelScope
 import com.merlo45m.missioncontrol.MainActivity
 import com.merlo45m.missioncontrol.R
 import com.merlo45m.missioncontrol.model.AppSettings
+import com.merlo45m.missioncontrol.model.MiniXcodeBuild
+import com.merlo45m.missioncontrol.model.previewUrl
 import com.merlo45m.missioncontrol.model.Workspace
 import com.merlo45m.missioncontrol.model.WorkflowRun
 import com.merlo45m.missioncontrol.network.CoderClient
 import com.merlo45m.missioncontrol.network.GitHubClient
+import com.merlo45m.missioncontrol.network.MiniXcodeClient
 import com.merlo45m.missioncontrol.installer.DirectApkInstaller
 import com.merlo45m.missioncontrol.worker.SyncPruneWorker
 import com.merlo45m.missioncontrol.worker.StreamKeepAliveService
@@ -62,6 +68,7 @@ fun MissionControlScreen(
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf(
         TabItem(R.string.tab_dashboard, painterResource(R.drawable.ic_tab_dashboard)),
+        TabItem(R.string.tab_build, painterResource(R.drawable.ic_tab_build)),
         TabItem(R.string.tab_terminal, painterResource(R.drawable.ic_tab_terminal)),
         TabItem(R.string.tab_settings, painterResource(R.drawable.ic_tab_settings)),
     )
@@ -69,7 +76,7 @@ fun MissionControlScreen(
     // Keep the agent-stream foreground service alive while the terminal tab is active.
     LaunchedEffect(selectedTab, isTerminalConnected) {
         val activity = context as? MainActivity
-        if (selectedTab == 1 && isTerminalConnected) {
+        if (selectedTab == 2 && isTerminalConnected) {
             val diskMb = currentWorkspace?.diskUsedMb() ?: 0L
             val runStatus = currentRun?.conclusion ?: currentRun?.status ?: "running"
             activity?.startStreamKeepAliveService(
@@ -121,12 +128,17 @@ fun MissionControlScreen(
                     viewModel.streamInstallApk(run, context)
                 }
             )
-            1 -> LiveTerminalTab(
+            1 -> MiniXcodeTab(
                 modifier = Modifier.padding(padding),
                 viewModel = viewModel,
                 settings = settings,
             )
-            2 -> SettingsTab(
+            2 -> LiveTerminalTab(
+                modifier = Modifier.padding(padding),
+                viewModel = viewModel,
+                settings = settings,
+            )
+            3 -> SettingsTab(
                 modifier = Modifier.padding(padding),
                 settings = settings,
                 onSettingsChange = onSettingsChange,
@@ -416,6 +428,221 @@ fun WorkflowRunCard(
 }
 
 @Composable
+fun MiniXcodeTab(
+    modifier: Modifier,
+    viewModel: MissionControlViewModel,
+    settings: AppSettings,
+) {
+    val builds by viewModel.builds.collectAsStateWithLifecycle()
+    val selectedId by viewModel.selectedBuildId.collectAsStateWithLifecycle()
+    val logs by viewModel.logs.collectAsStateWithLifecycle()
+    val isLoading by viewModel.miniXcodeLoading.collectAsStateWithLifecycle()
+    val error by viewModel.miniXcodeError.collectAsStateWithLifecycle()
+    val message by viewModel.miniXcodeMessage.collectAsStateWithLifecycle()
+
+    var repo by remember { mutableStateOf("") }
+    var branch by remember { mutableStateOf("main") }
+
+    val selected = builds.firstOrNull { it.id == selectedId }
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+
+    LaunchedEffect(selectedId, settings.miniXcodeUrl) {
+        if (settings.miniXcodeUrl.isBlank()) return@LaunchedEffect
+        while (true) {
+            viewModel.loadBuilds()
+            val stillBusy = viewModel.builds.value.any { it.status == "building" || it.status == "queued" }
+            if (!stillBusy) break
+            kotlinx.coroutines.delay(4000)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (settings.miniXcodeUrl.isBlank()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Add Mini-Xcode URL", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Set the dashboard base URL in Settings, for example http://10.9.0.1:8080.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Build & Run", style = MaterialTheme.typography.titleMedium)
+                Text("Triggers ios-preview.yml on the Mini-Xcode server.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = repo,
+                    onValueChange = { repo = it },
+                    label = { Text("GitHub repo (owner/repo)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = branch,
+                    onValueChange = { branch = it },
+                    label = { Text("Branch") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = { viewModel.triggerBuild(repo, branch) },
+                    enabled = repo.isNotBlank() && !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isLoading) "Dispatching..." else "Build & Run")
+                }
+                message?.let {
+                    Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Recent builds", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { viewModel.loadBuilds() }, enabled = !isLoading) {
+                        Text("Refresh")
+                    }
+                }
+                if (isLoading && builds.isEmpty()) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
+                if (builds.isEmpty()) {
+                    Text("No builds yet.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    builds.take(30).forEach { build ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.selectBuild(build) }
+                                .padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(build.repo, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text(
+                                    miniXcodeStatusLabel(build.status),
+                                    color = miniXcodeStatusColor(build.status),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                            Text("${build.branch} · ${miniXcodeDate(build.created_at)}", style = MaterialTheme.typography.bodySmall)
+                            build.error?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        selected?.let { build ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Preview / Build log", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { viewModel.loadLogs(build.id) }, enabled = !isLoading) {
+                            Text("Refresh logs")
+                        }
+                    }
+                    Text(
+                        "${build.repo} · ${build.branch} · ${miniXcodeStatusLabel(build.status)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (build.preview_key.isNullOrBlank()) {
+                        Text("No Appetize preview yet.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        val url = build.previewUrl()
+                        AndroidView(
+                            factory = { webViewContext ->
+                                WebView(webViewContext).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.loadWithOverviewMode = true
+                                    settings.useWideViewPort = true
+                                }
+                            },
+                            update = { webview -> webview.loadUrl(url) },
+                            modifier = Modifier.fillMaxWidth().height(360.dp)
+                        )
+                    }
+                    Text("Build log", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        logs.ifBlank { "(no logs yet)" }.take(30_000),
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { viewModel.loadLogs(build.id) }, enabled = !isLoading) {
+                            Text("Refresh logs")
+                        }
+                        Button(
+                            onClick = {
+                                if (logs.isNotBlank()) {
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("Mini-Xcode logs", logs))
+                                }
+                            },
+                            enabled = logs.isNotBlank() && clipboard != null
+                        ) {
+                            Text("Copy logs")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun miniXcodeStatusLabel(status: String): String = when (status) {
+    "building" -> "Building..."
+    "queued" -> "Queued"
+    "ready" -> "Ready"
+    "failed" -> "Failed"
+    else -> status
+}
+
+private fun miniXcodeStatusColor(status: String): Color = when (status) {
+    "ready" -> Color.Green
+    "failed" -> Color.Red
+    "building", "queued" -> MaterialTheme.colorScheme.primary
+    else -> Color.Gray
+}
+
+private fun miniXcodeDate(value: String): String = try {
+    val instant = java.time.Instant.parse(value)
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+    formatter.format(instant.atZone(java.time.ZoneId.systemDefault()))
+} catch (e: Exception) {
+    value
+}
+
+@Composable
 fun LiveTerminalTab(
     modifier: Modifier,
     viewModel: MissionControlViewModel,
@@ -540,6 +767,7 @@ fun SettingsTab(
     var localCacheCap by remember { mutableStateOf(settings.localCacheCapMb) }
     var workspaceDiskCap by remember { mutableStateOf(settings.workspaceDiskCapMb) }
     var destroyInsteadOfStop by remember { mutableStateOf(settings.destroyInsteadOfStop) }
+    var miniXcodeUrl by remember { mutableStateOf(settings.miniXcodeUrl) }
     var formError by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
 
@@ -578,6 +806,7 @@ fun SettingsTab(
                     localCacheCapMb = localCacheCap,
                     workspaceDiskCapMb = workspaceDiskCap,
                     destroyInsteadOfStop = destroyInsteadOfStop,
+                    miniXcodeUrl = miniXcodeUrl,
                 )
             )
             saved = true
@@ -618,6 +847,30 @@ fun SettingsTab(
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+
+        // Mini-Xcode Section
+        Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Mini-Xcode Configuration", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = miniXcodeUrl,
+                    onValueChange = { miniXcodeUrl = it },
+                    label = { Text("Mini-Xcode URL") },
+                    placeholder = { Text("http://10.9.0.1:8080") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Base URL of the Mini-Xcode dashboard, without /api. Leave blank to hide the build tab.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
         }
 
         // Coder Section
@@ -779,8 +1032,27 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
 
+    private val _builds = MutableStateFlow<List<MiniXcodeBuild>>(emptyList())
+    val builds = _builds.asStateFlow()
+
+    private val _selectedBuildId = MutableStateFlow<String?>(null)
+    val selectedBuildId = _selectedBuildId.asStateFlow()
+
+    private val _logs = MutableStateFlow("")
+    val logs = _logs.asStateFlow()
+
+    private val _miniXcodeLoading = MutableStateFlow(false)
+    val miniXcodeLoading = _miniXcodeLoading.asStateFlow()
+
+    private val _miniXcodeError = MutableStateFlow<String?>(null)
+    val miniXcodeError = _miniXcodeError.asStateFlow()
+
+    private val _miniXcodeMessage = MutableStateFlow<String?>(null)
+    val miniXcodeMessage = _miniXcodeMessage.asStateFlow()
+
     private var coderClient: CoderClient? = null
     private var githubClient: GitHubClient? = null
+    private var miniXcodeClient: MiniXcodeClient? = null
     private var apkInstaller: DirectApkInstaller? = null
     private var terminalJob: Job? = null
     private var currentSettings: AppSettings = AppSettings()
@@ -789,6 +1061,7 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
         currentSettings = settings
         coderClient = CoderClient(settings)
         githubClient = GitHubClient(settings)
+        miniXcodeClient = MiniXcodeClient(settings)
         apkInstaller = DirectApkInstaller(context)
     }
 
@@ -925,10 +1198,89 @@ class MissionControlViewModel : androidx.lifecycle.ViewModel() {
         }
     }
 
+    fun loadBuilds() {
+        val client = miniXcodeClient
+        if (client == null) {
+            _miniXcodeError.value = "Mini-Xcode client is not initialized"
+            return
+        }
+        _miniXcodeLoading.value = true
+        _miniXcodeError.value = null
+        viewModelScope.launch {
+            client.listBuilds().fold(
+                onSuccess = { builds ->
+                    _builds.value = builds
+                    val selected = builds.firstOrNull { it.id == _selectedBuildId.value } ?: builds.firstOrNull()
+                    _selectedBuildId.value = selected?.id
+                },
+                onFailure = { error ->
+                    _miniXcodeError.value = error.message ?: "Failed to load Mini-Xcode builds"
+                }
+            )
+            _miniXcodeLoading.value = false
+        }
+    }
+
+    fun selectBuild(build: MiniXcodeBuild) {
+        _selectedBuildId.value = build.id
+        _miniXcodeMessage.value = null
+        loadLogs(build.id)
+    }
+
+    fun triggerBuild(repo: String, branch: String) {
+        val client = miniXcodeClient
+        if (client == null) {
+            _miniXcodeError.value = "Mini-Xcode client is not initialized"
+            return
+        }
+        _miniXcodeLoading.value = true
+        _miniXcodeError.value = null
+        _miniXcodeMessage.value = null
+        viewModelScope.launch {
+            client.triggerBuild(repo, branch).fold(
+                onSuccess = { build ->
+                    _builds.value = (_builds.value.filterNot { it.id == build.id } + build)
+                        .sortedByDescending { it.created_at }
+                    _selectedBuildId.value = build.id
+                    _logs.value = ""
+                    _miniXcodeMessage.value = "Build dispatched"
+                    loadLogs(build.id)
+                },
+                onFailure = { error ->
+                    _miniXcodeError.value = error.message ?: "Failed to dispatch build"
+                }
+            )
+            _miniXcodeLoading.value = false
+        }
+    }
+
+    fun loadLogs(buildId: String) {
+        val client = miniXcodeClient
+        if (client == null) {
+            _miniXcodeError.value = "Mini-Xcode client is not initialized"
+            return
+        }
+        _miniXcodeLoading.value = true
+        _miniXcodeError.value = null
+        viewModelScope.launch {
+            client.buildLogs(buildId).fold(
+                onSuccess = { logs ->
+                    _logs.value = logs
+                    _selectedBuildId.value = buildId
+                },
+                onFailure = { error ->
+                    _miniXcodeError.value = error.message ?: "Failed to load Mini-Xcode logs"
+                }
+            )
+            _miniXcodeLoading.value = false
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         terminalJob?.cancel()
         coderClient?.close()
         githubClient?.close()
+        miniXcodeClient?.close()
     }
 }

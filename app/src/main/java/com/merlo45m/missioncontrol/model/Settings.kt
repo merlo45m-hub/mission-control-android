@@ -17,6 +17,7 @@ data class AppSettings(
     val localCacheCapMb: Int = 50,
     val workspaceDiskCapMb: Int = 4096,
     val destroyInsteadOfStop: Boolean = true,
+    val miniXcodeUrl: String = "",
 ) {
     companion object {
         const val DEFAULT_LOCAL_CACHE_CAP_MB = 50
@@ -37,6 +38,7 @@ private val GITHUB_BRANCH_KEY = stringPreferencesKey("github_branch")
 private val LOCAL_CACHE_CAP_KEY = stringPreferencesKey("local_cache_cap_mb")
 private val WORKSPACE_DISK_CAP_KEY = stringPreferencesKey("workspace_disk_cap_mb")
 private val DESTROY_INSTEAD_OF_STOP_KEY = stringPreferencesKey("destroy_instead_of_stop")
+private val MINIXCODE_URL_KEY = stringPreferencesKey("minixcode_url")
 
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
@@ -52,6 +54,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
                 localCacheCapMb = prefs[LOCAL_CACHE_CAP_KEY]?.toIntOrNull() ?: AppSettings.DEFAULT_LOCAL_CACHE_CAP_MB,
                 workspaceDiskCapMb = prefs[WORKSPACE_DISK_CAP_KEY]?.toIntOrNull() ?: AppSettings.DEFAULT_WORKSPACE_DISK_CAP_MB,
                 destroyInsteadOfStop = prefs[DESTROY_INSTEAD_OF_STOP_KEY]?.toBoolean() ?: true,
+                miniXcodeUrl = prefs[MINIXCODE_URL_KEY] ?: "",
             )
         }
         .first()
@@ -67,6 +70,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
             prefs[LOCAL_CACHE_CAP_KEY] = settings.localCacheCapMb.toString()
             prefs[WORKSPACE_DISK_CAP_KEY] = settings.workspaceDiskCapMb.toString()
             prefs[DESTROY_INSTEAD_OF_STOP_KEY] = settings.destroyInsteadOfStop.toString()
+            prefs[MINIXCODE_URL_KEY] = settings.miniXcodeUrl
         }
     }
 
