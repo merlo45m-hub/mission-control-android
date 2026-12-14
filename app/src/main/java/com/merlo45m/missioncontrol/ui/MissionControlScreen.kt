@@ -820,6 +820,34 @@ fun SettingsTab(
         }
     }
 
+    suspend fun saveMiniXcodeUrl() {
+        if (miniXcodeUrl.isBlank()) {
+            formError = "Enter the Mini-Xcode URL"
+            saved = false
+            return
+        }
+        try {
+            onSettingsChange(
+                AppSettings(
+                    coderUrl = coderUrl,
+                    coderSessionToken = coderToken,
+                    githubOwner = githubOwner,
+                    githubRepo = githubRepo,
+                    githubPat = githubPat,
+                    githubBranch = githubBranch.ifBlank { "main" },
+                    localCacheCapMb = localCacheCap,
+                    workspaceDiskCapMb = workspaceDiskCap,
+                    destroyInsteadOfStop = destroyInsteadOfStop,
+                    miniXcodeUrl = miniXcodeUrl,
+                )
+            )
+            saved = true
+        } catch (e: Exception) {
+            formError = "Could not save: ${e.message}"
+            saved = false
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -874,6 +902,13 @@ fun SettingsTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { scope.launch { saveMiniXcodeUrl() } },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save Mini-Xcode URL")
+                }
             }
         }
 
