@@ -9,12 +9,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.contentType
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -37,13 +37,7 @@ class MiniXcodeClient(settings: AppSettings) {
     }
 
     private fun failure(response: HttpResponse): Exception {
-        val body = try {
-            response.body<String>()
-        } catch (_: Exception) {
-            ""
-        }
-        val detail = body.ifBlank { response.status.toString() }
-        return Exception("Mini-Xcode HTTP ${response.status}: $detail")
+        return Exception("Mini-Xcode HTTP ${response.status}")
     }
 
     suspend fun triggerBuild(repo: String, branch: String): Result<MiniXcodeBuild> {
@@ -51,7 +45,7 @@ class MiniXcodeClient(settings: AppSettings) {
         if (missing != null) return Result.failure(Exception(missing))
         return try {
             val response = client.post("$baseUrl/api/trigger-build") {
-                contentType(ContentType.Application.Json)
+                header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                 setBody(MiniXcodeTriggerRequest(repo = repo, branch = branch))
             }
             if (response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Accepted) {
