@@ -582,16 +582,16 @@ fun MiniXcodeTab(
                     } else {
                         val url = build.previewUrl()
                         AndroidView(
-                            factory = { webViewContext ->
-                                WebView(webViewContext).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.mediaPlaybackRequiresUserGesture = false
-                                    settings.loadWithOverviewMode = true
-                                    settings.useWideViewPort = true
-                                }
+                            factory = { context ->
+                                val webview = WebView(context)
+                                webview.settings.javaScriptEnabled = true
+                                webview.settings.domStorageEnabled = true
+                                webview.settings.mediaPlaybackRequiresUserGesture = false
+                                webview.settings.loadWithOverviewMode = true
+                                webview.settings.useWideViewPort = true
+                                webview
                             },
-                            update = { webview -> webview.loadUrl(url) },
+                            update = { view -> (view as WebView).loadUrl(url) },
                             modifier = Modifier.fillMaxWidth().height(360.dp)
                         )
                     }
@@ -630,6 +630,7 @@ private fun miniXcodeStatusLabel(status: String): String = when (status) {
     else -> status
 }
 
+@Composable
 private fun miniXcodeStatusColor(status: String): Color = when (status) {
     "ready" -> Color.Green
     "failed" -> Color.Red
