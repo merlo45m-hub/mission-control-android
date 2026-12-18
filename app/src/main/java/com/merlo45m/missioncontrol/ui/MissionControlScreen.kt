@@ -463,12 +463,12 @@ fun MiniXcodeTab(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(Tokens.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(Tokens.gapMd)
     ) {
         if (settings.miniXcodeUrl.isBlank()) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(Tokens.cardPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                     Text("Add Mini-Xcode URL", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Set the dashboard base URL in Settings, for example http://10.9.0.1:8080.",
@@ -479,7 +479,7 @@ fun MiniXcodeTab(
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                 Text("Build & Run", style = MaterialTheme.typography.titleMedium)
                 Text("Triggers ios-preview.yml on the Mini-Xcode server.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
@@ -513,7 +513,7 @@ fun MiniXcodeTab(
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -535,7 +535,7 @@ fun MiniXcodeTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { viewModel.selectBuild(build) }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = Tokens.gapSm),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Row(
@@ -562,7 +562,7 @@ fun MiniXcodeTab(
         if (selected != null) {
             val build = selected
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(Tokens.cardPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -601,7 +601,7 @@ fun MiniXcodeTab(
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                         Button(onClick = { viewModel.loadLogs(build.id) }, enabled = !isLoading) {
                             Text("Refresh logs")
                         }
@@ -659,12 +659,12 @@ fun LiveTerminalTab(
     val scrollState = rememberScrollState()
     var selectedWorkspace by remember { mutableStateOf(workspaces.firstOrNull()) }
 
-    Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxSize().padding(Tokens.cardPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapMd)) {
         // Workspace selector
         if (workspaces.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gapSm)
             ) {
                 Text("Workspace:", style = MaterialTheme.typography.labelMedium)
                 DropdownMenu(
@@ -688,7 +688,7 @@ fun LiveTerminalTab(
         // Controls
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gapSm)
         ) {
             Button(
                 onClick = { viewModel.toggleTerminal() },
@@ -700,7 +700,7 @@ fun LiveTerminalTab(
                 Text(if (isConnected) stringResource(R.string.disconnect) else stringResource(R.string.connect))
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                 IconButton(onClick = { autoScroll = !autoScroll }) {
                     Icon(
                         painter = painterResource(if (autoScroll) R.drawable.ic_keyboard_arrow_down else R.drawable.ic_tab_pause),
@@ -741,7 +741,7 @@ fun LiveTerminalTab(
                 ),
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp)
+                    .padding(Tokens.gapMd)
                     .verticalScroll(scrollState),
                 textAlign = TextAlign.Start
             )
@@ -851,10 +851,10 @@ fun SettingsTab(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(Tokens.cardPadding)
             .imePadding()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(Tokens.gapLg)
     ) {
         Button(
             onClick = { scope.launch { save() } },
@@ -883,9 +883,9 @@ fun SettingsTab(
 
         // Mini-Xcode Section
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Text("Mini-Xcode Configuration", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 OutlinedTextField(
                     value = miniXcodeUrl,
@@ -896,13 +896,13 @@ fun SettingsTab(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapSm))
                 Text(
                     "Base URL of the Mini-Xcode dashboard, without /api. Leave blank to hide the build tab.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapSm))
                 Button(
                     onClick = { scope.launch { saveMiniXcodeUrl() } },
                     modifier = Modifier.fillMaxWidth()
@@ -914,9 +914,9 @@ fun SettingsTab(
 
         // Coder Section
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Text("Coder Configuration", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 OutlinedTextField(
                     value = coderUrl,
@@ -926,7 +926,7 @@ fun SettingsTab(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions.Default.copy(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapMd))
 
                 OutlinedTextField(
                     value = coderToken,
@@ -941,9 +941,9 @@ fun SettingsTab(
 
         // GitHub Section
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Text("GitHub Configuration", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 OutlinedTextField(
                     value = githubOwner,
@@ -951,7 +951,7 @@ fun SettingsTab(
                     label = { Text("Owner") },
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapMd))
 
                 OutlinedTextField(
                     value = githubRepo,
@@ -959,7 +959,7 @@ fun SettingsTab(
                     label = { Text("Repo") },
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapMd))
 
                 OutlinedTextField(
                     value = githubBranch,
@@ -968,7 +968,7 @@ fun SettingsTab(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapMd))
 
                 OutlinedTextField(
                     value = githubPat,
@@ -983,12 +983,12 @@ fun SettingsTab(
 
         // Thresholds Section
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Text("Threshold Rules", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 // Local Cache Cap Slider
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                     Text(stringResource(R.string.local_cache_cap))
                     Text("${localCacheCap} MB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Slider(
@@ -999,10 +999,10 @@ fun SettingsTab(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 // Workspace Disk Cap Slider
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)) {
                     Text(stringResource(R.string.workspace_disk_cap))
                     Text("${workspaceDiskCap / 1024} GB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Slider(
@@ -1013,7 +1013,7 @@ fun SettingsTab(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(Tokens.gapLg))
 
                 // Destroy vs Stop toggle
                 Row(
