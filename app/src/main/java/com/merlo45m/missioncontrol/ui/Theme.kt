@@ -10,6 +10,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
@@ -78,4 +79,14 @@ fun MissionControlTheme(
 
 object MissionControlTypography {
     val monospace = androidx.compose.ui.text.font.FontFamily.Monospace
+}
+
+object Tokens {
+    val screenPadding = 16.dp
+    val cardPadding = 16.dp
+    val gapXs = 4.dp
+    val gapSm = 8.dp
+    val gapMd = 12.dp
+    val gapLg = 16.dp
+    val indicatorSize = 20.dp
 }
