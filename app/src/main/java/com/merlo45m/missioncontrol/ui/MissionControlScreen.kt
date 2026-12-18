@@ -162,13 +162,13 @@ fun DashboardTab(
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
-    Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = modifier.fillMaxSize().padding(Tokens.screenPadding), verticalArrangement = Arrangement.spacedBy(Tokens.gapLg)) {
         // Workspaces Section
         Card(
             modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -178,7 +178,7 @@ fun DashboardTab(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(Tokens.indicatorSize))
                 }
 
                 if (workspaces.isEmpty()) {
@@ -186,13 +186,13 @@ fun DashboardTab(
                         stringResource(R.string.no_workspaces),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Tokens.cardPadding),
                         textAlign = TextAlign.Center
                     )
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(Tokens.gapMd)
                     ) {
                         items(workspaces) { workspace ->
                             WorkspaceCard(
@@ -211,7 +211,7 @@ fun DashboardTab(
             modifier = Modifier.fillMaxWidth(),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Tokens.cardPadding)) {
                 Text(
                     "Recent GitHub Actions Runs",
                     style = MaterialTheme.typography.titleMedium,
@@ -223,13 +223,13 @@ fun DashboardTab(
                         stringResource(R.string.no_runs),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Tokens.cardPadding),
                         textAlign = TextAlign.Center
                     )
                 } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(Tokens.gapSm)
                     ) {
                         items(workflowRuns) { run ->
                             WorkflowRunCard(
@@ -253,7 +253,7 @@ fun DashboardTab(
                     msg,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(Tokens.cardPadding)
                 )
             }
         }
@@ -276,7 +276,7 @@ fun WorkspaceCard(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Tokens.cardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -293,10 +293,10 @@ fun WorkspaceCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Tokens.gapSm))
 
             // Disk progress
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gapXs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -319,12 +319,12 @@ fun WorkspaceCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Tokens.gapSm))
 
             // SHA & Dirty count
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gapLg)
             ) {
                 Text(
                     stringResource(R.string.git_sha, gitSha.take(8)),
@@ -341,7 +341,7 @@ fun WorkspaceCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Tokens.gapMd))
 
             Button(
                 onClick = onSyncDestroyClick,
@@ -386,7 +386,7 @@ fun WorkflowRunCard(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Tokens.cardPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -411,7 +411,7 @@ fun WorkflowRunCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Tokens.gapMd))
 
             Button(
                 onClick = onStreamInstallClick,
